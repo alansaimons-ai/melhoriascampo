@@ -1,0 +1,55 @@
+/* Slide 1920x1080 — padrão visual V.tal (tipografia: DM Sans no lugar da Sharp Grotesk, Inter no texto) */
+.sl{width:1920px;height:1080px;position:relative;overflow:hidden;background:var(--bg);color:var(--fg);font-family:'Inter',Arial,sans-serif;box-sizing:border-box}
+.sl *{box-sizing:border-box;margin:0;padding:0}
+.sl-dots{position:absolute;inset:0;background-image:radial-gradient(var(--dot) 2.2px,transparent 2.6px);background-size:22px 22px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 60% at 72% 45%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 70% 60% at 72% 45%,#000 30%,transparent 75%)}
+
+.sl-wrap{position:absolute;inset:64px 96px 128px 96px;display:grid;grid-template-columns:560px 1fr;gap:56px}
+.sl-left{display:flex;flex-direction:column;min-height:0}
+.sl-kicker{font:600 20px 'Inter';letter-spacing:.14em;text-transform:uppercase;color:var(--kicker)}
+.sl h1{font-family:'DM Sans',Arial,sans-serif;font-weight:500;line-height:1.04;letter-spacing:-.02em;margin-top:16px;overflow-wrap:break-word}
+.sl-ponto{color:#FFD919}
+.sl-meta{margin-top:16px;font:500 22px 'DM Sans';color:var(--sub)}
+
+.sl-card{background:var(--card);border:1px solid var(--cardb);border-radius:20px;padding:28px 32px;margin-top:26px}
+.sl-claro .sl-card{box-shadow:0 10px 30px rgba(46,45,57,.06)}
+.sl-card h3{font:600 17px 'Inter';letter-spacing:.14em;text-transform:uppercase;color:var(--sub);margin-bottom:16px}
+.sl-card-feito{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.sl-card ul{list-style:none;font-size:21px}
+.sl-card li{font-family:'Inter';font-weight:400;line-height:1.42;padding-left:26px;position:relative;margin-bottom:9px}
+.sl-card li:before{content:'';position:absolute;left:0;top:.55em;width:10px;height:10px;background:#FFD919}
+.sl-nums{display:flex;gap:34px;margin-top:auto;padding-top:12px}
+.sl-num b{display:block;font:500 50px/1 'DM Sans';color:var(--num)}
+.sl-num small{display:block;margin-top:6px;font:500 16px/1.3 'Inter';color:var(--sub);max-width:150px}
+.sl-facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;padding:22px 32px;flex:0 0 auto}
+.sl-facts small{display:block;font:500 14px 'Inter';letter-spacing:.1em;text-transform:uppercase;color:var(--sub)}
+.sl-facts span{display:block;font:500 20px 'DM Sans';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.sl-photos{display:grid;grid-template-columns:1fr 1fr;gap:22px;position:relative;min-height:0}
+.sl-col{display:grid;grid-template-rows:auto 1fr;gap:18px;min-height:0;min-width:0}
+.sl-stack{display:grid;gap:18px;min-height:0}
+.sl-ph{border-radius:18px;overflow:hidden;position:relative;min-height:0;min-width:0;background:#00000022}
+.sl-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.sl-tag{display:flex;align-items:center;gap:14px;min-width:0}
+.sl-tag em{font:600 20px 'Inter';font-style:normal;letter-spacing:.16em;padding:9px 18px;border-radius:999px;flex:0 0 auto}
+.sl-tag-antes em{background:var(--pill-a);color:#fff}
+.sl-tag-depois em{background:#FFD919;color:#000}
+.sl-tag span{font:500 17px 'Inter';color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-arrow{position:absolute;width:64px;height:64px;border-radius:50%;background:#FFD919;display:flex;align-items:center;justify-content:center;
+  left:50%;top:calc(50% + 30px);transform:translate(-50%,-50%);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:3}
+.sl-arrow svg{width:30px;height:30px}
+
+.sl-full{position:absolute;inset:64px 96px 128px 96px;display:flex;flex-direction:column}
+.sl-full-head{display:flex;align-items:center;gap:28px;min-width:0}
+.sl-full-tit{font:500 26px 'DM Sans';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-full-tit span{color:var(--sub);font-size:20px}
+.sl-grid{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:space-between;gap:22px;margin-top:30px;min-height:0}
+
+.sl-foot{position:absolute;left:96px;right:96px;bottom:36px;display:flex;justify-content:space-between;align-items:flex-end}
+.sl-data{display:flex;gap:8px;align-items:center}
+.sl-data i{width:12px;height:12px;background:#FFD919;display:block}
+.sl-data i.l{width:150px;height:6px}
+.sl-data b{font:500 15px 'Inter';color:var(--sub);margin-left:12px}
+.sl-logo{font:600 46px/1 'DM Sans';letter-spacing:-.03em;display:flex;align-items:flex-start}
+.sl-logo-q{width:9px;height:9px;background:#FFD919;display:inline-block;margin:13px 3px 0}
+.sl-logo-img{height:44px;width:auto;display:block}

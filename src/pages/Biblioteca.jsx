@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { listarAtividades, urlsAssinadas, comFotos, gerarCSV, baixarArquivo } from '../lib/atividades'
+import { TIPOS_ATIVIDADE } from '../lib/config'
+import { formatarData } from '../lib/layout'
+import { useAuth } from '../lib/auth'
+import Downloads from '../components/Downloads'
+
+export default function Biblioteca() {
+  const { usuario } = useAuth()
+  const [lista, setLista] = useState(null)
+  const [erro, setErro] = useState('')
+  const [capas, setCapas] = useState({})
+  const [busca, setBusca] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [autor, setAutor] = useState('')
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  const [sel, setSel] = useState(new Set())
+  const [selCompleta, setSelCompleta] = useState(null)
+
+  useEffect(() => {
+    listarAtividades().then(setLista).catch((e) => setErro(e.message))
+  }, [])
+
+  // Miniaturas: primeira foto de antes e de depois
+  useEffect(() => {
+    if (!lista?.length) return
+    const paths = lista.flatMap((a) => [a.fotos_antes?.[0], a.fotos_depois?.[0]]).filter(Boolean)
+    urlsAssinadas(paths).then((urls) => {
+      const m = {}; paths.forEach((p, i) => { m[p] = urls[i] }); setCapas(m)
+    }).catch(() => {})
+  }, [lista])
+
+  const autores = useMemo(() => [...new Map((lista || []).map((a) => [a.autor_id, a.autor?.nome || a.autor?.email])).entries()], [lista])
+
+  const filtrada = useMemo(() => (lista || []).filter((a) => {
+    const txt = `${a.titulo} ${a.estacao} ${a.local} ${a.autor?.nome || ''} ${(a.bullets || []).join(' ')}`.toLowerCase()
+    if (busca && !txt.includes(busca.toLowerCase())) return false
+    if (tipo && a.tipo !== tipo) return false
+    if (autor === 'eu' && a.autor_id !== usuario.id) return false
+    if (autor && autor !== 'eu' && a.autor_id !== autor) return false
+    if (de && a.data_execucao < de) return false
+    if (ate && a.data_execucao > ate) return false
+    return true
+  }), [lista, busca, tipo, autor, de, ate, usuario.id])
+
+  // Carrega as fotos das selecionadas para exportação em lote
+  useEffect(() => {
+    setSelCompleta(null)
+    if (!sel.size) return
+    const escolhidas = (lista || []).filter((a) => sel.has(a.id))
+    Promise.all(escolhidas.map(comFotos)).then(setSelCompleta).catch((e) => setErro(e.message))
+  }, [sel, lista])
+
+  const alternar = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+
+  return (
+    <main className="pagina">
+      <div className="cab">
+        <div>
+          <div className="kicker">Biblioteca</div>
+          <h1>Atividades registradas<span className="p">.</span></h1>
+          <p>{lista ? `${filtrada.length} de ${lista.length} atividade(s)` : 'Carregando...'}</p>
+        </div>
+        <div className="acoes">
+          <button className="btn" disabled={!filtrada.length} onClick={() => baixarArquivo(gerarCSV(filtrada), `atividades_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8')}>Baixar planilha (CSV)</button>
+          <Link to="/nova" className="btn pri">+ Nova atividade</Link>
+        </div>
+      </div>
+
+      <div className="filtros">
+        <label className="campo"><input placeholder="Buscar por título, estação, técnico..." value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+        <label className="campo"><select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos os tipos</option>{TIPOS_ATIVIDADE.map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label className="campo"><select value={autor} onChange={(e) => setAutor(e.target.value)}><option value="">Todos os técnicos</option><option value="eu">Minhas atividades</option>{autores.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+        <label className="campo"><input type="date" title="De" value={de} onChange={(e) => setDe(e.target.value)} /></label>
+        <label className="campo"><input type="date" title="Até" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
+      </div>
+
+      {erro && <div className="aviso erro">{erro}</div>}
+      {lista && !filtrada.length && (
+        <div className="vazio vidro">
+          <h2 style={{ marginBottom: 8 }}>Nenhuma atividade encontrada</h2>
+          <p>{lista.length ? 'Ajuste os filtros acima.' : 'Cadastre a primeira atividade para começar a biblioteca.'}</p>
+        </div>
+      )}
+
+      <div className="cards">
+        {filtrada.map((a) => (
+          <Link key={a.id} to={`/atividade/${a.id}`} className={`card-at ${sel.has(a.id) ? 'sel' : ''}`}>
+            <div className="fotos">
+              <div>{capas[a.fotos_antes?.[0]] && <img src={capas[a.fotos_antes[0]]} alt="" />}<span className="pill-a">ANTES</span></div>
+              <div>{capas[a.fotos_depois?.[0]] && <img src={capas[a.fotos_depois[0]]} alt="" />}<span className="pill-d">DEPOIS</span></div>
+            </div>
+            <div className="info">
+              <div className="tipo">{a.tipo}</div>
+              <h3>{a.titulo}</h3>
+              <div className="meta">{a.estacao}{a.local ? ` · ${a.local}` : ''} · {formatarData(a.data_execucao)}</div>
+              <div className="meta" style={{ marginTop: 4 }}>{a.autor?.nome}</div>
+            </div>
+            <span className="chk" title="Selecionar para baixar junto" onClick={(e) => { e.preventDefault(); alternar(a.id) }}>{sel.has(a.id) ? '✓' : ''}</span>
+          </Link>
+        ))}
+      </div>
+
+      {sel.size > 0 && (
+        <div className="barra-sel">
+          <div><b>{sel.size}</b> selecionada(s) · baixar tudo em um único arquivo</div>
+          <div className="acoes">
+            {selCompleta ? <Downloads atividades={selCompleta} compacto /> : <span className="spin" />}
+            <button className="btn peq" onClick={() => setSel(new Set())}>Limpar</button>
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
