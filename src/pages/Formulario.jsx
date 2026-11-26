@@ -6,6 +6,10 @@ import { planejarSlides } from '../lib/layout'
 import { obterAtividade, urlsAssinadas, salvarNovaAtividade, atualizarAtividade, melhorarTexto } from '../lib/atividades'
 import FotoUploader from '../components/FotoUploader'
 import SlidePreview from '../components/SlidePreview'
+import { montarTexto, juntarRelato, separarRelato } from '../lib/texto'
+
+// IA opcional (paga). Para ligar: variável VITE_IA_ATIVA=true na Vercel + chave da Anthropic no Supabase.
+const IA_ATIVA = import.meta.env.VITE_IA_ATIVA === 'true'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
 
@@ -19,7 +23,9 @@ export default function Formulario() {
   const [dados, setDados] = useState({ tipo: TIPOS_ATIVIDADE[0], estacao: '', local: '', data_execucao: hoje() })
   const [antes, setAntes] = useState([])
   const [depois, setDepois] = useState([])
-  const [descricao, setDescricao] = useState('')
+  const [relato, setRelato] = useState({ problema: '', feito: '', resultado: '' })
+  const descricao = juntarRelato(relato)
+  const setR = (k) => (e) => setRelato({ ...relato, [k]: e.target.value })
   const [texto, setTexto] = useState({ titulo: '', bullets: [], legenda_antes: '', legenda_depois: '', destaques: [] })
   const [tema, setTema] = useState('escuro')
   const [ia, setIa] = useState({ carregando: false, erro: '', usada: false })
@@ -31,7 +37,7 @@ export default function Formulario() {
     obterAtividade(id).then(async (a) => {
       setOriginal(a)
       setDados({ tipo: a.tipo, estacao: a.estacao, local: a.local, data_execucao: a.data_execucao })
-      setDescricao(a.descricao_original || '')
+      setRelato(separarRelato(a.descricao_original || ''))
       setTexto({ titulo: a.titulo, bullets: a.bullets || [], legenda_antes: a.legenda_antes, legenda_depois: a.legenda_depois, destaques: a.destaques || [] })
       setTema(a.tema || 'escuro')
       const [ua, ud] = await Promise.all([urlsAssinadas(a.fotos_antes), urlsAssinadas(a.fotos_depois)])
@@ -55,9 +61,15 @@ export default function Formulario() {
     }
   }
 
-  function usarTextoOriginal() {
-    const frases = descricao.replace(/\s+/g, ' ').split(/(?<=[.!?;])\s+|\n+/).map((s) => s.trim()).filter(Boolean)
-    setTexto((t) => ({ ...t, titulo: t.titulo || dados.tipo, bullets: frases.slice(0, 5) }))
+  function organizarTexto() {
+    const r = montarTexto({ ...relato, titulo: texto.titulo, tipo: dados.tipo })
+    setTexto((t) => ({
+      titulo: r.titulo,
+      bullets: r.bullets,
+      legenda_antes: r.legenda_antes,
+      legenda_depois: r.legenda_depois,
+      destaques: t.destaques.length ? t.destaques : r.destaques,
+    }))
     setIa({ carregando: false, erro: '', usada: true })
   }
 
@@ -141,17 +153,35 @@ export default function Formulario() {
           </section>
 
           <section className="vidro">
-            <div className="passo"><b>4</b><h2>O que foi feito</h2></div>
-            <p className="sub">Escreva do seu jeito: o problema encontrado, o que você fez, materiais usados, quantidades. A IA organiza o texto no padrão V.tal, sem inventar nada.</p>
-            <label className="campo">
-              <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)}
-                placeholder="Ex.: os cordões estavam soltos na frente do DIO e atrapalhavam a manutenção. Separei por destino, coloquei 5 conduítes corrugados na saída de cima e amarrei com velcro..." />
+            <div className="passo"><b>4</b><h2>Conte o que foi feito</h2></div>
+            <p className="sub">Escreva do seu jeito, em frases curtas ou tópicos. A ferramenta corrige termos, acentos e pontuação e monta o texto do slide.</p>
+            <label className="campo">Título da atividade
+              <input maxLength={70} placeholder="Ex.: Reorganização do cabeamento óptico do bastidor 12" value={texto.titulo} onChange={(e) => setT('titulo', e.target.value)} />
+              <span className="ajuda">Diga a melhoria em poucas palavras. Títulos curtos ficam maiores no slide.</span>
             </label>
+            <div className="grade1" style={{ display: 'grid', gap: 16, marginTop: 16 }}>
+              <label className="campo">Como estava (problema encontrado)
+                <textarea style={{ minHeight: 80 }} value={relato.problema} onChange={setR('problema')}
+                  placeholder="Ex.: cordões soltos na frente do DIO, atrapalhando a manutenção" />
+              </label>
+              <label className="campo">O que você fez <span className="ajuda">(uma ação por linha, com quantidades se tiver)</span>
+                <textarea value={relato.feito} onChange={setR('feito')}
+                  placeholder={'Ex.:\nseparei os cordões por destino\ninstalei 5 conduítes corrugados na saída de cima\namarrei com velcro'} />
+              </label>
+              <label className="campo">Como ficou (resultado)
+                <textarea style={{ minHeight: 80 }} value={relato.resultado} onChange={setR('resultado')}
+                  placeholder="Ex.: acesso às bandejas liberado e rack organizado" />
+              </label>
+            </div>
             <div className="acoes" style={{ marginTop: 14 }}>
-              <button className="btn pri" disabled={descricao.trim().length < 10 || ia.carregando} onClick={chamarIA}>
-                {ia.carregando ? <><span className="spin" /> Melhorando o texto...</> : ia.usada ? 'Gerar o texto de novo' : 'Melhorar texto com IA'}
+              <button className="btn pri" disabled={relato.feito.trim().length < 5} onClick={organizarTexto}>
+                {ia.usada ? 'Organizar o texto de novo' : 'Organizar texto do slide'}
               </button>
-              <button className="btn" disabled={descricao.trim().length < 10} onClick={usarTextoOriginal}>Usar meu texto como está</button>
+              {IA_ATIVA && (
+                <button className="btn" disabled={descricao.trim().length < 10 || ia.carregando} onClick={chamarIA}>
+                  {ia.carregando ? <><span className="spin" /> Reescrevendo...</> : 'Reescrever com IA'}
+                </button>
+              )}
             </div>
             {ia.erro && <div className="aviso erro">{ia.erro}</div>}
           </section>
@@ -159,12 +189,8 @@ export default function Formulario() {
           {ia.usada && (
             <section className="vidro">
               <div className="passo"><b>5</b><h2>Revise o texto do slide</h2></div>
-              <p className="sub">Confira se está correto e ajuste o que precisar.</p>
-              <label className="campo">Título
-                <input maxLength={70} value={texto.titulo} onChange={(e) => setT('titulo', e.target.value)} />
-                <span className="ajuda">{texto.titulo.length}/70 — títulos curtos ficam maiores no slide</span>
-              </label>
-              <div className="campo" style={{ marginTop: 16 }}>O que foi feito <span className="ajuda">(até 5 frases curtas)</span>
+              <p className="sub">Confira e ajuste o que precisar. É assim que vai aparecer no slide.</p>
+              <div className="campo">O que foi feito <span className="ajuda">(até 5 frases curtas)</span>
                 {texto.bullets.map((b, i) => (
                   <div key={i} className="bullet-ed campo">
                     <textarea rows={2} maxLength={160} value={b} onChange={(e) => setT('bullets', texto.bullets.map((x, k) => (k === i ? e.target.value : x)))} />

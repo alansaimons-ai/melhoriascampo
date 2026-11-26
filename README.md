@@ -1,7 +1,7 @@
 # V.tal · Registro de Atividades
 
 Ferramenta web para os técnicos registrarem atividades de campo com fotos de **antes e depois**.
-A IA reescreve o relato no tom de voz da V.tal e a ferramenta gera o slide pronto no padrão da marca,
+O técnico preenche três campos guiados (como estava, o que fez, como ficou); a ferramenta corrige termos, acentos e pontuação, sem custo, e gera o slide pronto no padrão da marca,
 em **PowerPoint editável, PDF ou PNG**. Tudo fica salvo em uma biblioteca para baixar de novo depois.
 
 - **Técnico:** cadastra atividades e visualiza/baixa todas as atividades.
@@ -10,7 +10,7 @@ em **PowerPoint editável, PDF ou PNG**. Tudo fica salvo em uma biblioteca para 
 **Regra dos slides:** até 2 fotos de antes e 2 de depois → 1 slide. Mais que isso → 3 slides (capa, antes, depois).
 Máximo de 6 fotos por lado.
 
-Tecnologia: React (Vite) · Supabase (login, banco, fotos, funções) · Claude (IA do texto) · Vercel (hospedagem).
+Tecnologia: React (Vite) · Supabase (login, banco, fotos, funções) · Vercel (hospedagem). IA opcional (Claude), desligada por padrão.
 
 ---
 
@@ -30,7 +30,11 @@ Tecnologia: React (Vite) · Supabase (login, banco, fotos, funções) · Claude 
 
 5. Anote em *Project Settings → API*: **Project URL** e **anon public key**.
 
-## 2. Publicar as funções (IA e gestão de usuários)
+## 2. Publicar as funções (gestão de usuários e IA opcional)
+
+A função `admin-usuarios` é obrigatória. A `melhorar-texto` (IA) só é necessária se você ligar a IA:
+cadastre `ANTHROPIC_API_KEY` no Supabase e crie a variável `VITE_IA_ATIVA=true` na Vercel. Sem isso, a ferramenta funciona 100% gratuita
+com o organizador de texto embutido (`src/lib/texto.js`, onde dá para acrescentar termos e siglas).
 
 Precisa da [Supabase CLI](https://supabase.com/docs/guides/cli) (`npm install -g supabase`) e de uma chave da API da Anthropic
 (<https://console.anthropic.com> → API Keys).
