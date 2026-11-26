@@ -18,6 +18,7 @@ const PPT_FONTE_TITULO = 'Arial'
 const PPT_FONTE_TEXTO = 'Arial'
 
 const temaDe = (at, override) => (override || at.tema || 'escuro')
+const ehSafari = typeof navigator !== 'undefined' && /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)
 
 async function prepararFotos(at) {
   const [fotosAntes, fotosDepois] = await Promise.all([
@@ -45,9 +46,12 @@ async function renderizarImagens(atividades, temaOverride, formato = 'png') {
       await document.fonts.ready
       await Promise.all([...palco.querySelectorAll('img')].map((im) => (im.complete ? im.decode().catch(() => {}) : new Promise((r) => { im.onload = r; im.onerror = r }))))
       const imgs = []
+      const fn = formato === 'jpeg' ? toJpeg : toPng
+      const opc = { width: 1920, height: 1080, pixelRatio: 1, quality: 0.92, cacheBust: false }
       for (const el of palco.querySelectorAll('[data-slide] > .sl')) {
-        const fn = formato === 'jpeg' ? toJpeg : toPng
-        imgs.push(await fn(el, { width: 1920, height: 1080, pixelRatio: 1, quality: 0.92, cacheBust: false }))
+        // Safari/iPhone costuma sair sem fotos na 1ª captura: faz uma captura de aquecimento antes
+        if (ehSafari) { await fn(el, opc).catch(() => {}); await fn(el, opc).catch(() => {}) }
+        imgs.push(await fn(el, opc))
       }
       saida.push({ at, imgs })
     }
@@ -247,7 +251,7 @@ export async function exportarPPTX(atividades, temaOverride) {
     const at = await prepararFotos(bruto)
     const tema = temaDe(at, temaOverride)
     const t = TEMAS[tema]
-    fundos[tema] ||= fundoPontilhado(t.bg, t.ponto)
+    if (!fundos[tema]) fundos[tema] = fundoPontilhado(t.bg, t.ponto)
     const paginas = planejarSlides(at)
     for (const [i, p] of paginas.entries()) {
       if (p.tipo === 'galeria') await slideGaleria(pptx, at, t, tema, p.lado, i + 1, paginas.length, fundos[tema])

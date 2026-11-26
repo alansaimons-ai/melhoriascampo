@@ -131,7 +131,7 @@ export default function Formulario() {
               <label className="campo">Estação / site
                 <input placeholder="Ex.: SPO-GUA" value={dados.estacao} onChange={set('estacao')} />
               </label>
-              <label className="campo">Local na estação <span className="ajuda">(opcional)</span>
+              <label className="campo">Local na estação (opcional)
                 <input placeholder="Ex.: Sala 1, bastidor 12" value={dados.local} onChange={set('local')} />
               </label>
             </div>

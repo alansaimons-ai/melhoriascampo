@@ -70,11 +70,11 @@ export default function Biblioteca() {
       </div>
 
       <div className="filtros">
-        <label className="campo"><input placeholder="Buscar por título, estação, técnico..." value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+        <label className="campo campo-busca"><input type="search" placeholder="Buscar por título, estação, técnico..." value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         <label className="campo"><select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos os tipos</option>{TIPOS_ATIVIDADE.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label className="campo"><select value={autor} onChange={(e) => setAutor(e.target.value)}><option value="">Todos os técnicos</option><option value="eu">Minhas atividades</option>{autores.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
-        <label className="campo"><input type="date" title="De" value={de} onChange={(e) => setDe(e.target.value)} /></label>
-        <label className="campo"><input type="date" title="Até" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
+        <label className="campo campo-data"><span>De</span><input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
+        <label className="campo campo-data"><span>Até</span><input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
       </div>
 
       {erro && <div className="aviso erro">{erro}</div>}

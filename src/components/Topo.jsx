@@ -9,13 +9,13 @@ export default function Topo() {
         <span className="marca-logo">V<i />tal</span>
         <small>Registro de atividades</small>
       </Link>
-      <nav className="nav">
+      <nav className="nav" aria-label="Menu">
         <NavLink to="/" end>Biblioteca</NavLink>
         <NavLink to="/nova">Nova atividade</NavLink>
         {isAdmin && <NavLink to="/usuarios">Usuários</NavLink>}
       </nav>
       <div className="usuario">
-        <span>{perfil?.nome || perfil?.email}</span>
+        <span className="usuario-nome">{perfil?.nome || perfil?.email}</span>
         <span className="papel">{isAdmin ? 'Admin' : 'Técnico'}</span>
         <button className="btn peq" onClick={sair}>Sair</button>
       </div>

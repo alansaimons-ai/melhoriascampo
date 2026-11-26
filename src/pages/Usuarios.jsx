@@ -43,21 +43,21 @@ export default function Usuarios() {
         <section className="vidro">
           <h2 style={{ marginBottom: 14 }}>Pessoas com acesso</h2>
           {!lista ? <span className="spin" /> : (
-            <table className="tab">
+            <table className="tab tab-cartoes">
               <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th /></tr></thead>
               <tbody>
                 {lista.map((u) => (
                   <tr key={u.id}>
-                    <td>{u.nome || '—'}</td>
-                    <td style={{ color: 'var(--txt2)' }}>{u.email}</td>
-                    <td>
+                    <td data-rotulo="Nome"><b>{u.nome || '—'}</b></td>
+                    <td data-rotulo="E-mail" style={{ color: 'var(--txt2)', wordBreak: 'break-all' }}>{u.email}</td>
+                    <td data-rotulo="Papel">
                       <select className="btn peq" disabled={ocupado || u.id === usuario.id} value={u.role}
                         onChange={(e) => acao(() => adminUsuarios('atualizar', { id: u.id, role: e.target.value }), 'Papel atualizado.')}>
                         <option value="tecnico">Técnico</option>
                         <option value="admin">Admin</option>
                       </select>
                     </td>
-                    <td>
+                    <td className="td-acoes">
                       <div className="acoes" style={{ justifyContent: 'flex-end' }}>
                         <button className="btn peq" onClick={() => { setSenhaDe(u); setNovaSenha('') }}>Trocar senha</button>
                         {u.id !== usuario.id && <button className="btn peq perigo" onClick={() => setExcluirU(u)}>Excluir</button>}

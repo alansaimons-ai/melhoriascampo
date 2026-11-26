@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { uid } from './uid'
 
 const BUCKET = 'fotos'
 const SELECT = '*, autor:profiles!atividades_autor_id_fkey(nome, email)'
@@ -49,7 +50,7 @@ const limpar = (c) => Object.fromEntries(CAMPOS.map((k) => [k, c[k]]))
 
 // itens de foto: { path } para fotos já salvas, { blob } para fotos novas
 export async function salvarNovaAtividade(userId, campos, antes, depois) {
-  const id = crypto.randomUUID()
+  const id = uid()
   let enviados = []
   try {
     const fotos_antes = await enviarFotos(userId, id, 'antes', antes)

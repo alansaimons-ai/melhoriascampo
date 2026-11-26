@@ -29,6 +29,10 @@ export default function Login() {
       </section>
       <section className="login-form">
         <form onSubmit={enviar}>
+          <div className="login-logo-mobile">
+            <div className="marca-logo" style={{ fontSize: 34 }}>V<i style={{ width: 7, height: 7, margin: '9px 3px 0' }} />tal</div>
+            <p>Registro de atividades de campo</p>
+          </div>
           <div>
             <div className="kicker">Acesso</div>
             <h2>Entrar</h2>

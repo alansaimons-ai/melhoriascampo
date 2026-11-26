@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { comprimirFoto } from '../lib/imagens'
 import { MAX_FOTOS_POR_LADO } from '../lib/config'
+import { uid } from '../lib/uid'
 
 // itens: [{ id, url, path?, blob? }]
 export default function FotoUploader({ lado, itens, onChange }) {
@@ -20,7 +21,7 @@ export default function FotoUploader({ lado, itens, onChange }) {
       const novos = []
       for (const f of imgs.slice(0, espaco)) {
         const blob = await comprimirFoto(f)
-        novos.push({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) })
+        novos.push({ id: uid(), blob, url: URL.createObjectURL(blob) })
       }
       onChange([...itens, ...novos])
     } catch (e) {

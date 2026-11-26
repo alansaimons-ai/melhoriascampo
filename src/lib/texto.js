@@ -44,8 +44,10 @@ export function arrumarFrase(frase, { ponto = true } = {}) {
 
 // Quebra um texto livre em frases/itens (por linha, marcador ou ponto final).
 export function quebrarEmItens(texto) {
+  // (sem lookbehind no regex: compatível com iPhones antigos)
   return String(texto || '')
-    .split(/\n+|(?<=[.;!?])\s+(?=[A-ZÀ-Ýa-zà-ý0-9])/)
+    .replace(/([.;!?])\s+(?=[A-Za-zÀ-ÿ0-9])/g, '$1\n')
+    .split(/\n+/)
     .map((x) => x.trim())
     .filter((x) => x.replace(/[^A-Za-zÀ-ÿ0-9]/g, '').length > 2)
 }

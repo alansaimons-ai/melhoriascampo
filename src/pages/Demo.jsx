@@ -46,7 +46,7 @@ export default function Demo() {
           <h1>Modelos de slide<span className="p">.</span></h1>
           <p>Exemplos com fotos reais. Nada aqui é salvo.</p>
         </div>
-        <div className="seg" style={{ gridTemplateColumns: 'repeat(3,1fr)', minWidth: 420 }}>
+        <div className="seg seg-3" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
           {['1 + 1 fotos', '2 + 2 fotos', '5 + 5 fotos'].map((r, k) => (
             <button key={k} className={i === k ? 'on' : ''} onClick={() => { setI(k); setTema(EXEMPLOS[k].tema) }}>{r}</button>
           ))}
