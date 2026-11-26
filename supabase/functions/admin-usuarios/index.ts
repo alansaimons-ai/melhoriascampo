@@ -32,14 +32,23 @@ Deno.serve(async (req) => {
 
     if (acao === 'criar') {
       if (!p.email || !p.senha || p.senha.length < 8) return json({ erro: 'Informe e-mail e senha (mínimo 8 caracteres).' }, 400)
+      const role = p.role === 'admin' ? 'admin' : 'tecnico'
+      const email = String(p.email).trim().toLowerCase()
       const { data, error } = await admin.auth.admin.createUser({
-        email: p.email, password: p.senha, email_confirm: true,
-        user_metadata: { nome: p.nome || '', role: p.role === 'admin' ? 'admin' : 'tecnico' },
+        email, password: p.senha, email_confirm: true,
+        user_metadata: { nome: p.nome || '', role, app: 'melhorias' },
       })
-      if (error) throw error
-      // garante o perfil mesmo se o trigger já existir com outro papel
-      await admin.from('profiles').upsert({ id: data.user.id, email: p.email, nome: p.nome || '', role: p.role === 'admin' ? 'admin' : 'tecnico' })
-      return json({ ok: true })
+      let userId = data?.user?.id
+      let aviso = ''
+      if (error) {
+        // O e-mail já tem login neste projeto (ex.: outro sistema). Só libera o acesso a esta ferramenta.
+        const existente = await buscarPorEmail(admin, email)
+        if (!existente) throw error
+        userId = existente.id
+        aviso = 'Este e-mail já tinha login neste projeto. O acesso foi liberado e a pessoa entra com a senha que já usa (a senha informada não foi aplicada).'
+      }
+      await admin.from('profiles').upsert({ id: userId, email, nome: p.nome || '', role })
+      return json({ ok: true, aviso })
     }
 
     if (acao === 'atualizar') {
@@ -64,8 +73,15 @@ Deno.serve(async (req) => {
       if (p.id === u.user.id) return json({ erro: 'Você não pode excluir o próprio usuário.' }, 400)
       const { count } = await admin.from('atividades').select('id', { count: 'exact', head: true }).eq('autor_id', p.id)
       if (count && count > 0) return json({ erro: `Este usuário tem ${count} atividade(s) cadastrada(s). Mude o papel ou troque a senha em vez de excluir.` }, 400)
-      const { error } = await admin.auth.admin.deleteUser(p.id)
-      if (error) throw error
+      // Remove o acesso a esta ferramenta. O login só é apagado se foi criado por ela
+      // (assim não afeta quem também usa outro sistema no mesmo projeto).
+      const { error: e1 } = await admin.from('profiles').delete().eq('id', p.id)
+      if (e1) throw e1
+      const { data: alvo } = await admin.auth.admin.getUserById(p.id)
+      if (alvo?.user?.user_metadata?.app === 'melhorias') {
+        const { error } = await admin.auth.admin.deleteUser(p.id)
+        if (error) throw error
+      }
       return json({ ok: true })
     }
 
@@ -74,6 +90,17 @@ Deno.serve(async (req) => {
     return json({ erro: (e as Error).message }, 500)
   }
 })
+
+async function buscarPorEmail(admin: ReturnType<typeof createClient>, email: string) {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 })
+    if (error || !data?.users?.length) return null
+    const achou = data.users.find((x) => (x.email || '').toLowerCase() === email)
+    if (achou) return achou
+    if (data.users.length < 200) return null
+  }
+  return null
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } })

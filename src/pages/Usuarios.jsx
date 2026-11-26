@@ -19,7 +19,7 @@ export default function Usuarios() {
 
   async function acao(fn, ok) {
     setOcupado(true); setMsg({ tipo: '', texto: '' })
-    try { await fn(); setMsg({ tipo: 'ok', texto: ok }); await carregar(); return true } catch (e) { setMsg({ tipo: 'erro', texto: e.message }); return false } finally { setOcupado(false) }
+    try { const r = await fn(); setMsg({ tipo: 'ok', texto: r?.aviso || ok }); await carregar(); return true } catch (e) { setMsg({ tipo: 'erro', texto: e.message }); return false } finally { setOcupado(false) }
   }
 
   async function criar(e) {
