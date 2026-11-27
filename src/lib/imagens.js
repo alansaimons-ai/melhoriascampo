@@ -10,8 +10,8 @@ export function carregarImagem(src) {
   })
 }
 
-// Reduz fotos do celular (muitas vezes 4000px+) para no máximo 2000px, JPEG 85%.
-export async function comprimirFoto(arquivo, maxLado = 2000, qualidade = 0.85) {
+// Reduz fotos do celular (muitas vezes 4000px+) para no máximo 2560px, JPEG 88% (nítido no slide e leve para enviar).
+export async function comprimirFoto(arquivo, maxLado = 2560, qualidade = 0.88) {
   const url = URL.createObjectURL(arquivo)
   try {
     const img = await carregarImagem(url)
@@ -19,7 +19,10 @@ export async function comprimirFoto(arquivo, maxLado = 2000, qualidade = 0.85) {
     const c = document.createElement('canvas')
     c.width = Math.round(img.naturalWidth * esc)
     c.height = Math.round(img.naturalHeight * esc)
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    const g = c.getContext('2d')
+    g.imageSmoothingEnabled = true
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(img, 0, 0, c.width, c.height)
     return await new Promise((res) => c.toBlob(res, 'image/jpeg', qualidade))
   } finally {
     URL.revokeObjectURL(url)
@@ -45,10 +48,16 @@ export async function urlParaDataURL(url) {
 // com cantos arredondados preenchidos com a cor de fundo. Usado no PowerPoint.
 export async function recortarCover(src, w, h, { raio = 0, fundo = '#000000', escala = 1.5 } = {}) {
   const img = await carregarImagem(src)
-  const W = Math.round(w * escala), H = Math.round(h * escala), R = raio * escala
+  // 'nativa': usa a resolução original da foto dentro da caixa (entre 1,5x e 4x o tamanho da caixa no slide)
+  const k = escala === 'nativa'
+    ? Math.min(4, Math.max(1.5, Math.min(img.naturalWidth / w, img.naturalHeight / h)))
+    : escala
+  const W = Math.round(w * k), H = Math.round(h * k), R = raio * k
   const c = document.createElement('canvas')
   c.width = W; c.height = H
   const g = c.getContext('2d')
+  g.imageSmoothingEnabled = true
+  g.imageSmoothingQuality = 'high'
   g.fillStyle = fundo
   g.fillRect(0, 0, W, H)
   if (R > 0) {
@@ -59,7 +68,7 @@ export async function recortarCover(src, w, h, { raio = 0, fundo = '#000000', es
   const s = Math.max(W / img.naturalWidth, H / img.naturalHeight)
   const dw = img.naturalWidth * s, dh = img.naturalHeight * s
   g.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh)
-  return c.toDataURL('image/jpeg', 0.88)
+  return c.toDataURL('image/jpeg', 0.92)
 }
 
 // Rasteriza um SVG (string) em PNG — usado para o logo no PowerPoint.

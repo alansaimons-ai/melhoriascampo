@@ -67,9 +67,12 @@ export function sugerirDestaques(texto) {
   return achados
 }
 
+const SOLTAS = /\s+(a|o|as|os|e|ou|de|da|do|das|dos|em|na|no|nas|nos|para|pra|com|sem|por|ao|à|um|uma)$/i
 function encurtar(s, max) {
   if (s.length <= max) return s
-  const corte = s.slice(0, max + 1).replace(/\s+\S*$/, '')
+  let corte = s.slice(0, max + 1).replace(/\s+\S*$/, '')
+  // não termina em palavra solta ("... instalação da")
+  while (SOLTAS.test(corte)) corte = corte.replace(SOLTAS, '')
   return corte.replace(/[,;:\s]+$/, '')
 }
 
@@ -89,8 +92,8 @@ export function montarTexto({ titulo, problema, feito, resultado, tipo }) {
   return {
     titulo: encurtar(tituloFinal, 70),
     bullets: finais,
-    legenda_antes: encurtar(arrumarFrase(itensProblema[0] || '', { ponto: false }), 45),
-    legenda_depois: encurtar(arrumarFrase(itensResultado[0] || '', { ponto: false }), 45),
+    legenda_antes: encurtar(arrumarFrase(itensProblema[0] || '', { ponto: false }), 60),
+    legenda_depois: encurtar(arrumarFrase(itensResultado[0] || '', { ponto: false }), 60),
     destaques: sugerirDestaques([feito, resultado].join(' ')),
   }
 }

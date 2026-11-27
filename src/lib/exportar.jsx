@@ -45,7 +45,7 @@ async function renderizarImagens(atividades, temaOverride, formato = 'png') {
       await Promise.all([...palco.querySelectorAll('img')].map((im) => (im.complete ? im.decode().catch(() => {}) : new Promise((r) => { im.onload = r; im.onerror = r }))))
       const imgs = []
       const fn = formato === 'jpeg' ? toJpeg : toPng
-      const opc = { width: 1920, height: 1080, pixelRatio: 1, quality: 0.92, cacheBust: false }
+      const opc = { width: 1920, height: 1080, pixelRatio: 2, quality: 0.9, cacheBust: false } // 3840x2160: fotos nítidas
       for (const el of palco.querySelectorAll('[data-slide] > .sl')) {
         // Safari/iPhone costuma sair sem fotos na 1ª captura: faz uma captura de aquecimento antes
         if (ehSafari) { await fn(el, opc).catch(() => {}); await fn(el, opc).catch(() => {}) }
@@ -98,18 +98,44 @@ const IN = (px) => px / 144          // 1920px = 13,333 pol.
 const PT = (px) => Math.round(px / 2 * 10) / 10 // 1px do slide = 0,5 pt
 const hex = (c) => c.replace('#', '').toUpperCase()
 
-function linhasEstimadas(texto, larguraPx, fontePx, fatorChar = 0.5) {
-  const porLinha = Math.max(1, Math.floor(larguraPx / (fontePx * fatorChar)))
-  let linhas = 0
-  for (const par of String(texto).split('\n')) {
-    let atual = 0
-    linhas += 1
-    for (const palavra of par.split(/\s+/)) {
-      const n = palavra.length + (atual ? 1 : 0)
-      if (atual + n > porLinha) { linhas += 1; atual = palavra.length } else atual += n
+// ---- Medição real do texto (mesma fonte do PowerPoint), para nada sobrepor ----
+// 1px do slide = 1/144 pol. e fonte em px/2 pt, então medir em px no canvas equivale ao PowerPoint.
+let ctxMedida = null
+function largura(texto, px, negrito = false) {
+  if (!ctxMedida) ctxMedida = document.createElement('canvas').getContext('2d')
+  ctxMedida.font = `${negrito ? 'bold ' : ''}${px}px ${PPT_FONTE_TEXTO}, Arial, Helvetica, sans-serif`
+  return ctxMedida.measureText(String(texto || '')).width * 1.05 // 5% de folga
+}
+function contarLinhas(texto, px, larg, negrito = false) {
+  let total = 0
+  for (const par of String(texto || '').split('\n')) {
+    let atual = ''
+    const linhas = []
+    for (const pal of par.split(/\s+/).filter(Boolean)) {
+      const tentativa = atual ? `${atual} ${pal}` : pal
+      if (!atual || largura(tentativa, px, negrito) <= larg) atual = tentativa
+      else { linhas.push(atual); atual = pal }
     }
+    linhas.push(atual)
+    total += linhas.reduce((n, l) => n + Math.max(1, Math.ceil(largura(l, px, negrito) / larg)), 0)
   }
-  return linhas
+  return total
+}
+function truncar(texto, px, larg, maxLinhas, negrito = false) {
+  let t = String(texto || '').trim()
+  if (contarLinhas(t, px, larg, negrito) <= maxLinhas) return t
+  const pal = t.split(/\s+/)
+  while (pal.length > 1 && contarLinhas(`${pal.join(' ')}…`, px, larg, negrito) > maxLinhas) pal.pop()
+  return `${pal.join(' ').replace(/[,;:.\-–—\s]+$/, '')}…`
+}
+// Maior fonte (entre max e min) em que os parágrafos cabem na altura disponível.
+function fonteQueCabe(paragrafos, larg, altura, max, min, alturaLinha = 1.3, espacoPar = 0.45) {
+  for (let f = max; f >= min; f--) {
+    const linhas = paragrafos.reduce((n, p) => n + contarLinhas(p, f, larg), 0)
+    const h = linhas * f * alturaLinha + Math.max(0, paragrafos.length - 1) * f * espacoPar
+    if (h <= altura) return f
+  }
+  return min
 }
 
 function pilula(s, x, y, tipo, t) {
@@ -121,6 +147,15 @@ function pilula(s, x, y, tipo, t) {
     fontFace: PPT_FONTE_TEXTO, fontSize: PT(20), bold: true, charSpacing: 3, align: 'center', valign: 'middle', margin: 0,
   })
   return w
+}
+
+// Legenda ao lado da pílula: 1 linha em 17px; se não couber, até 2 linhas em 14px.
+function legendaAoLado(s, texto, x, y, larg, t) {
+  if (!texto) return
+  let f = 17
+  let txt = texto
+  if (contarLinhas(txt, 17, larg) > 1) { f = 14; txt = truncar(txt, 14, larg, 2) }
+  s.addText(txt, { x: IN(x), y: IN(y), w: IN(larg), h: IN(42), fontFace: PPT_FONTE_TEXTO, fontSize: PT(f), color: hex(t.sub), margin: 0, valign: 'middle', lineSpacing: PT(f * 1.2) })
 }
 
 function rodape(s, t, tema, numero, total) {
@@ -142,69 +177,90 @@ function rodape(s, t, tema, numero, total) {
   }
 }
 
+// Foto recortada na resolução original (sem perder qualidade), com cantos arredondados.
 async function fotoNaCaixa(s, src, x, y, w, h, t) {
-  const data = await recortarCover(src, w, h, { raio: 18, fundo: t.bg })
+  const data = await recortarCover(src, w, h, { raio: 18, fundo: t.bg, escala: 'nativa' })
   s.addImage({ data, x: IN(x), y: IN(y), w: IN(w), h: IN(h) })
 }
 
 async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo, resumo = false) {
   const s = pptx.addSlide()
   s.background = { data: fundo }
+  const X = 96, W = 560, BASE = 952, H_FATOS = 150
 
-  // Coluna de texto
+  // Marcador
   let y = 64
-  s.addText(String(at.kicker || at.tipo || '').toUpperCase(), { x: IN(96), y: IN(y), w: IN(560), h: IN(28), fontFace: PPT_FONTE_TEXTO, fontSize: PT(20), bold: true, charSpacing: 3, color: hex(t.kicker), margin: 0 })
-  y += 28 + 16
-  const ft = tamanhoTitulo(at.titulo)
-  const linT = linhasEstimadas(at.titulo + '.', 560, ft, 0.47)
-  const hT = Math.ceil(linT * ft * 1.08)
-  s.addText([
-    { text: at.titulo, options: { color: hex(t.fg) } },
-    { text: '.', options: { color: 'FFD919' } },
-  ], { x: IN(96), y: IN(y), w: IN(560), h: IN(hT), fontFace: PPT_FONTE_TITULO, fontSize: PT(ft), margin: 0, valign: 'top', lineSpacingMultiple: 0.95 })
-  y += hT + 16
-  s.addText(at.meta || linhaMeta(at), { x: IN(96), y: IN(y), w: IN(560), h: IN(30), fontFace: PPT_FONTE_TITULO, fontSize: PT(22), color: hex(t.sub), margin: 0 })
-  y += 30 + 26
+  s.addText(String(at.kicker || at.tipo || '').toUpperCase(), { x: IN(X), y: IN(y), w: IN(W), h: IN(28), fontFace: PPT_FONTE_TEXTO, fontSize: PT(20), bold: true, charSpacing: 3, color: hex(t.kicker), margin: 0, fit: 'shrink' })
+  y += 28 + 14
 
-  const yFacts = 952 - 150
-  const card = (cy, ch) => s.addShape('roundRect', { x: IN(96), y: IN(cy), w: IN(560), h: IN(ch), rectRadius: IN(20), fill: { color: t.cardSolido }, line: { color: t.cardBordaSolida, width: 0.75 } })
-  const hCard = yFacts - 26 - y
+  // Título: maior fonte em que cabe em até 3 linhas (medido de verdade, inclusive TUDO EM MAIÚSCULAS)
+  const tit = `${at.titulo || ''}.`
+  let ft = 66
+  let lt = contarLinhas(tit, ft, W)
+  for (const f of [66, 58, 50, 44, 38, 34]) { ft = f; lt = contarLinhas(tit, f, W); if (lt <= 3) break }
+  const hT = Math.ceil(lt * ft * 1.1) + 4
+  s.addText([
+    { text: at.titulo || '', options: { color: hex(t.fg) } },
+    { text: '.', options: { color: 'FFD919' } },
+  ], { x: IN(X), y: IN(y), w: IN(W), h: IN(hT), fontFace: PPT_FONTE_TITULO, fontSize: PT(ft), margin: 0, valign: 'top', lineSpacing: PT(ft * 1.08) })
+  y += hT + 12
+
+  // Linha de local e data (até 2 linhas)
+  const meta = at.meta || linhaMeta(at)
+  let fm = 22
+  let lm = contarLinhas(meta, fm, W)
+  if (lm > 2) { fm = 18; lm = Math.min(3, contarLinhas(meta, fm, W)) }
+  const hM = Math.ceil(lm * fm * 1.25) + 2
+  s.addText(meta, { x: IN(X), y: IN(y), w: IN(W), h: IN(hM), fontFace: PPT_FONTE_TITULO, fontSize: PT(fm), color: hex(t.sub), margin: 0, valign: 'top', lineSpacing: PT(fm * 1.25) })
+  y += hM + 22
+
+  const card = (cy, ch) => s.addShape('roundRect', { x: IN(X), y: IN(cy), w: IN(W), h: IN(ch), rectRadius: IN(20), fill: { color: t.cardSolido }, line: { color: t.cardBordaSolida, width: 0.75 } })
+  const yFatos = BASE - H_FATOS
+  const hCard = Math.max(160, yFatos - 22 - y)
   card(y, hCard)
+
   const itensResumo = resumo ? itensDe(at) : []
-  s.addText(resumo ? `${itensResumo.length} ITENS NESTE TRABALHO` : 'O QUE FOI FEITO', { x: IN(128), y: IN(y + 28), w: IN(496), h: IN(24), fontFace: PPT_FONTE_TEXTO, fontSize: PT(17), bold: true, charSpacing: 3, color: hex(t.sub), margin: 0 })
+  s.addText(resumo ? `${itensResumo.length} ITENS NESTE TRABALHO` : 'O QUE FOI FEITO', { x: IN(X + 32), y: IN(y + 26), w: IN(W - 64), h: IN(24), fontFace: PPT_FONTE_TEXTO, fontSize: PT(17), bold: true, charSpacing: 3, color: hex(t.sub), margin: 0 })
 
   const destaques = (at.destaques || []).filter((d) => d?.valor)
-  const hNums = destaques.length ? 96 : 0
-  const bullets = resumo ? [] : at.bullets || []
-  const longo = bullets.join(' ').length > 360 || bullets.length > 4
+  const hNums = destaques.length ? 100 : 0
+  const yTexto = y + 62
+  const hTexto = hCard - 62 - 22 - hNums
+  const LT = W - 64
+
   if (resumo) {
-    s.addText(itensResumo.map((it, i) => ({
-      text: `${String(i + 1).padStart(2, '0')}   ${it.nome || `Item ${i + 1}`}${it.legenda_depois ? ` — ${it.legenda_depois}` : ''}`,
-      options: { paraSpaceAfter: 8, breakLine: true },
-    })), {
-      x: IN(128), y: IN(y + 66), w: IN(496), h: IN(hCard - 66 - 24 - hNums), fontFace: PPT_FONTE_TEXTO, fontSize: PT(itensResumo.length > 6 ? 18 : 21),
-      color: hex(t.fg), margin: 0, valign: 'top', lineSpacingMultiple: 1.1, fit: 'shrink',
+    const linhas = itensResumo.map((it, i) => `${String(i + 1).padStart(2, '0')}   ${it.nome || `Item ${i + 1}`}${it.legenda_depois ? ` — ${it.legenda_depois}` : ''}`)
+    const f = fonteQueCabe(linhas, LT, hTexto, 21, 12, 1.25, 0.5)
+    s.addText(linhas.map((l) => ({ text: l, options: { breakLine: true, paraSpaceAfter: PT(f * 0.5) } })), {
+      x: IN(X + 32), y: IN(yTexto), w: IN(LT), h: IN(hTexto), fontFace: PPT_FONTE_TEXTO, fontSize: PT(f),
+      color: hex(t.fg), margin: 0, valign: 'top', lineSpacing: PT(f * 1.25),
     })
-  }
-  if (bullets.length) {
-    s.addText(bullets.map((b) => ({ text: b, options: { bullet: { characterCode: '25A0', indent: 18 }, paraSpaceAfter: 6 } })), {
-      x: IN(128), y: IN(y + 66), w: IN(496), h: IN(hCard - 66 - 24 - hNums), fontFace: PPT_FONTE_TEXTO, fontSize: PT(longo ? 19 : 21),
-      color: hex(t.fg), margin: 0, valign: 'top', lineSpacingMultiple: 1.15, fit: 'shrink',
-    })
+  } else {
+    const bullets = at.bullets || []
+    if (bullets.length) {
+      const f = fonteQueCabe(bullets, LT - 24, hTexto, 21, 12, 1.3, 0.45)
+      s.addText(bullets.map((b) => ({ text: b, options: { bullet: { characterCode: '25A0', indent: 18 }, paraSpaceAfter: PT(f * 0.45) } })), {
+        x: IN(X + 32), y: IN(yTexto), w: IN(LT), h: IN(hTexto), fontFace: PPT_FONTE_TEXTO, fontSize: PT(f),
+        color: hex(t.fg), margin: 0, valign: 'top', lineSpacing: PT(f * 1.3),
+      })
+    }
   }
   destaques.forEach((d, i) => {
-    const x = 128 + i * 170
-    const yb = y + hCard - 28 - hNums
-    s.addText(String(d.valor), { x: IN(x), y: IN(yb), w: IN(160), h: IN(54), fontFace: PPT_FONTE_TITULO, fontSize: PT(50), color: hex(t.destaque), margin: 0, valign: 'bottom' })
-    s.addText(String(d.rotulo || ''), { x: IN(x), y: IN(yb + 58), w: IN(160), h: IN(38), fontFace: PPT_FONTE_TEXTO, fontSize: PT(16), color: hex(t.sub), margin: 0, valign: 'top' })
+    const dx = X + 32 + i * 170
+    const yb = y + hCard - 22 - hNums
+    s.addText(String(d.valor), { x: IN(dx), y: IN(yb), w: IN(160), h: IN(54), fontFace: PPT_FONTE_TITULO, fontSize: PT(Math.min(50, fonteQueCabe([String(d.valor)], 160, 54, 50, 24, 1.05, 0))), color: hex(t.destaque), margin: 0, valign: 'bottom' })
+    s.addText(truncar(d.rotulo || '', 16, 160, 2), { x: IN(dx), y: IN(yb + 58), w: IN(160), h: IN(40), fontFace: PPT_FONTE_TEXTO, fontSize: PT(16), color: hex(t.sub), margin: 0, valign: 'top', lineSpacing: PT(19) })
   })
 
-  card(yFacts, 150)
+  // Cartão de dados (valor reduz a fonte para caber numa linha)
+  card(yFatos, H_FATOS)
   const fatos = [['TÉCNICO', at.autor_nome || '—'], ['DATA', formatarData(at.data_execucao)], ['ESTAÇÃO', at.estacao || '—'], ['LOCAL', at.local || '—']]
   fatos.forEach(([k, v], i) => {
-    const fx = 128 + (i % 2) * 260, fy = yFacts + 22 + Math.floor(i / 2) * 58
+    const fx = X + 32 + (i % 2) * 260, fy = yFatos + 22 + Math.floor(i / 2) * 58
+    let fv = 20
+    while (fv > 12 && largura(v, fv) > 236) fv--
     s.addText(k, { x: IN(fx), y: IN(fy), w: IN(240), h: IN(20), fontFace: PPT_FONTE_TEXTO, fontSize: PT(14), charSpacing: 2, color: hex(t.sub), margin: 0 })
-    s.addText(String(v), { x: IN(fx), y: IN(fy + 20), w: IN(240), h: IN(28), fontFace: PPT_FONTE_TITULO, fontSize: PT(20), color: hex(t.fg), margin: 0 })
+    s.addText(truncar(String(v), fv, 236, 1), { x: IN(fx), y: IN(fy + 20), w: IN(240), h: IN(28), fontFace: PPT_FONTE_TITULO, fontSize: PT(fv), color: hex(t.fg), margin: 0, valign: 'middle' })
   })
 
   if (resumo) {
@@ -214,11 +270,13 @@ async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo, res
     const gx = 712, gy = 64, gw = 1112, gh = 888, gg = 18
     const cw = (gw - gg * (cols - 1)) / cols, ch = (gh - gg * (rows - 1)) / rows
     for (const [i, it] of vis.entries()) {
-      const x = gx + (i % cols) * (cw + gg), yy = gy + Math.floor(i / cols) * (ch + gg)
+      const tx = gx + (i % cols) * (cw + gg), ty = gy + Math.floor(i / cols) * (ch + gg)
       const src = (it.fotosDepois || [])[0] || (it.fotosAntes || [])[0]
-      if (src) await fotoNaCaixa(s, src, x, yy, cw, ch, t)
-      s.addText(String(i + 1), { shape: 'ellipse', x: IN(x + 14), y: IN(yy + ch - 52), w: IN(38), h: IN(38), fill: { color: 'FFD919' }, color: '000000', fontFace: PPT_FONTE_TITULO, fontSize: PT(18), bold: true, align: 'center', valign: 'middle', margin: 0 })
-      s.addText(it.nome || `Item ${i + 1}`, { shape: 'roundRect', rectRadius: IN(10), x: IN(x + 62), y: IN(yy + ch - 52), w: IN(Math.max(80, cw - 80)), h: IN(38), fill: { color: '14141C', transparency: 28 }, color: 'FFFFFF', fontFace: PPT_FONTE_TEXTO, fontSize: PT(18), bold: true, valign: 'middle', margin: [0, 8, 0, 8] })
+      if (src) await fotoNaCaixa(s, src, tx, ty, cw, ch, t)
+      s.addText(String(i + 1), { shape: 'ellipse', x: IN(tx + 14), y: IN(ty + ch - 52), w: IN(38), h: IN(38), fill: { color: 'FFD919' }, color: '000000', fontFace: PPT_FONTE_TITULO, fontSize: PT(18), bold: true, align: 'center', valign: 'middle', margin: 0 })
+      const larg = Math.max(80, cw - 90)
+      const nome = truncar(it.nome || `Item ${i + 1}`, 17, larg - 16, 1, true)
+      s.addText(nome, { shape: 'roundRect', rectRadius: IN(10), x: IN(tx + 62), y: IN(ty + ch - 52), w: IN(Math.min(larg, largura(nome, 17, true) + 24)), h: IN(38), fill: { color: '14141C', transparency: 28 }, color: 'FFFFFF', fontFace: PPT_FONTE_TEXTO, fontSize: PT(17), bold: true, valign: 'middle', margin: [0, 8, 0, 8] })
     }
     rodape(s, t, tema, numero, total)
     return
@@ -233,7 +291,7 @@ async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo, res
   for (const [i, [lado, fotos, legenda]] of lados.entries()) {
     const cx = x0 + i * (colW + gap)
     const pw = pilula(s, cx, 64, lado, t)
-    if (legenda) s.addText(legenda, { x: IN(cx + pw + 14), y: IN(64), w: IN(colW - pw - 14), h: IN(42), fontFace: PPT_FONTE_TEXTO, fontSize: PT(17), color: hex(t.sub), margin: 0, valign: 'middle' })
+    legendaAoLado(s, legenda, cx + pw + 14, 64, colW - pw - 14, t)
     const n = Math.max(1, fotos.length)
     const ph = (828 - 18 * (n - 1)) / n
     for (const [j, src] of fotos.entries()) await fotoNaCaixa(s, src, cx, 124 + j * (ph + 18), colW, ph, t)
@@ -249,10 +307,17 @@ async function slideGaleria(pptx, at, t, tema, lado, numero, total, fundo) {
   const fotos = lado === 'antes' ? at.fotosAntes : at.fotosDepois
   const legenda = lado === 'antes' ? at.legenda_antes : at.legenda_depois
   const pw = pilula(s, 96, 64, lado, t)
-  s.addText([
-    { text: at.titulo + (legenda ? ` — ${legenda}` : ''), options: { color: hex(t.fg), fontSize: PT(26) } },
-    { text: `  ·  ${at.meta || linhaMeta(at)}`, options: { color: hex(t.sub), fontSize: PT(20) } },
-  ], { x: IN(96 + pw + 28), y: IN(64), w: IN(1728 - pw - 28), h: IN(42), fontFace: PPT_FONTE_TITULO, margin: 0, valign: 'middle' })
+
+  // Cabeçalho em uma linha: reduz a fonte e, se preciso, tira a linha de local/data
+  const disp = 1728 - pw - 28
+  const t1 = `${at.titulo || ''}${legenda ? ` — ${legenda}` : ''}`
+  const t2 = `  ·  ${at.meta || linhaMeta(at)}`
+  let partes
+  if (largura(t1, 26) + largura(t2, 20) <= disp) partes = [[t1, 26, t.fg], [t2, 20, t.sub]]
+  else if (largura(t1, 22) + largura(t2, 16) <= disp) partes = [[t1, 22, t.fg], [t2, 16, t.sub]]
+  else partes = [[truncar(t1, 22, disp, 1), 22, t.fg]]
+  s.addText(partes.map(([txt, f, cor]) => ({ text: txt, options: { color: hex(cor), fontSize: PT(f) } })),
+    { x: IN(96 + pw + 28), y: IN(64), w: IN(disp), h: IN(42), fontFace: PPT_FONTE_TITULO, margin: 0, valign: 'middle' })
 
   const { cols, rows } = gradeGaleria(fotos.length)
   const gx = 96, gy = 136, gw = 1728, gh = 816, gap = 22
