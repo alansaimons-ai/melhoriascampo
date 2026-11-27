@@ -71,6 +71,10 @@ e permite testar os downloads, sem login.
 
 ## 5. Cadastrar os técnicos
 
+**Autocadastro:** quem tem e-mail **@vtal.com** cria a própria conta na tela de login (aba *Criar conta*) e entra sempre como **Técnico**.
+A regra fica na função `supabase/functions/cadastro` (`DOMINIOS_PERMITIDOS`) e em `src/lib/config.js` (`DOMINIO_AUTOCADASTRO`).
+Outros e-mails (terceirizados) são cadastrados pelo admin:
+
 Entre como admin → **Usuários** → *Novo usuário*: nome, e-mail, senha inicial e papel.
 Envie e-mail e senha para a pessoa. Pelo mesmo painel você troca senhas, muda papéis e remove acessos.
 

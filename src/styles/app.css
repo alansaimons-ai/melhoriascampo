@@ -82,7 +82,7 @@ label.campo{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weigh
 .aviso.ok{background:rgba(121,217,136,.10);border:1px solid rgba(121,217,136,.35);color:var(--ok)}
 
 /* Biblioteca */
-.filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:12px;margin-bottom:22px}
+.filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr;gap:12px;margin-bottom:22px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
 .card-at{position:relative;background:var(--vidro);border:1px solid var(--linha);border-radius:18px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column;transition:.15s}
 .card-at:hover{border-color:rgba(255,217,25,.5);transform:translateY(-2px)}
@@ -147,6 +147,19 @@ table.tab{width:100%;border-collapse:collapse}
 .modal h2{font-size:22px;margin-bottom:8px}
 .modal p{color:var(--txt2);line-height:1.5}
 
+/* Classificação mensal na biblioteca */
+.grupo-mes{margin-bottom:30px}
+.grupo-cab{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 0 14px;margin-bottom:16px;border-bottom:1px solid var(--linha)}
+.grupo-titulo{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--txt);cursor:pointer;padding:0}
+.grupo-titulo h2{font-size:26px}
+.grupo-titulo .seta{display:inline-block;font-size:26px;line-height:1;color:var(--amarelo);transition:transform .15s;width:16px}
+.grupo-titulo .seta.aberta{transform:rotate(90deg)}
+.grupo-resumo{flex:1;min-width:220px;color:var(--txt2);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.grupo-resumo > b{color:var(--txt)}
+.grupo-tipos{display:flex;flex-wrap:wrap;gap:6px}
+.chip-tipo{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--vidro);border:1px solid var(--linha);color:var(--txt2)}
+.chip-tipo b{color:var(--amarelo);margin-left:3px}
+
 /* Itens (equipamentos/segmentos) */
 .itens-ed{display:flex;flex-direction:column;gap:14px}
 .item-ed{min-width:0}
@@ -184,6 +197,8 @@ button,a,.chk{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   .painel{position:static}
   .filtros{grid-template-columns:1fr 1fr}
   .filtros .campo-busca{grid-column:1/-1}
+  .grupo-titulo h2{font-size:22px}
+  .grupo-cab .btn{margin-left:auto}
   .login{grid-template-columns:1fr}
   .login-arte{display:none}
   .login-logo-mobile{display:block;margin-bottom:18px}

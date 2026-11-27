@@ -7,8 +7,14 @@ export const TIPOS_ATIVIDADE = [
   'Manutenção preventiva',
   'Manutenção corretiva',
   'Instalação',
+  'Transporte de material',
+  'Retirada de equipamentos',
   'Outros',
 ]
+
+// Autocadastro de técnicos: só este domínio de e-mail (o servidor também confere).
+// Outros e-mails são cadastrados pelo admin na tela Usuários.
+export const DOMINIO_AUTOCADASTRO = 'vtal.com'
 
 // Até 2 fotos de antes e 2 de depois cabem em um slide único.
 // Acima disso a atividade vira 3 slides: capa + antes + depois.
