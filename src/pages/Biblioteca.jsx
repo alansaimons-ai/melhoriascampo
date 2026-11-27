@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listarAtividades, urlsAssinadas, comFotos, gerarCSV, baixarArquivo } from '../lib/atividades'
+import { listarAtividades, urlsAssinadas, comFotos, gerarCSV, baixarArquivo, itensSalvos } from '../lib/atividades'
 import { TIPOS_ATIVIDADE } from '../lib/config'
 import { formatarData } from '../lib/layout'
 import { useAuth } from '../lib/auth'
@@ -35,7 +35,7 @@ export default function Biblioteca() {
   const autores = useMemo(() => [...new Map((lista || []).map((a) => [a.autor_id, a.autor?.nome || a.autor?.email])).entries()], [lista])
 
   const filtrada = useMemo(() => (lista || []).filter((a) => {
-    const txt = `${a.titulo} ${a.estacao} ${a.local} ${a.autor?.nome || ''} ${(a.bullets || []).join(' ')}`.toLowerCase()
+    const txt = `${a.titulo} ${a.estacao} ${a.local} ${a.autor?.nome || ''} ${(a.bullets || []).join(' ')} ${itensSalvos(a).map((it) => it.nome).join(' ')}`.toLowerCase()
     if (busca && !txt.includes(busca.toLowerCase())) return false
     if (tipo && a.tipo !== tipo) return false
     if (autor === 'eu' && a.autor_id !== usuario.id) return false
@@ -93,7 +93,7 @@ export default function Biblioteca() {
               <div>{capas[a.fotos_depois?.[0]] && <img src={capas[a.fotos_depois[0]]} alt="" />}<span className="pill-d">DEPOIS</span></div>
             </div>
             <div className="info">
-              <div className="tipo">{a.tipo}</div>
+              <div className="tipo">{a.tipo}{itensSalvos(a).length > 1 && <span className="badge-itens">{itensSalvos(a).length} itens</span>}</div>
               <h3>{a.titulo}</h3>
               <div className="meta">{a.estacao}{a.local ? ` · ${a.local}` : ''} · {formatarData(a.data_execucao)}</div>
               <div className="meta" style={{ marginTop: 4 }}>{a.autor?.nome}</div>

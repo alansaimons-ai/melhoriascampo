@@ -31,6 +31,16 @@ export const EXEMPLOS = [
     destaques: [{ valor: '46', rotulo: 'bastidores retirados' }, { valor: '184', rotulo: 'réguas retiradas' }],
     fotosAntes: [f('A2a'), f('A2b'), f('A1'), f('A2b'), f('A2a')], fotosDepois: [f('D2a'), f('D2b'), f('D1'), f('D2b'), f('D2a')], tema: 'escuro',
   },
+  {
+    id: 'ex4', tipo: 'Limpeza e desmobilização', titulo: 'Limpeza e organização da estação',
+    estacao: 'SPO-GUA', local: 'Salas 1 e 3', data_execucao: '2026-11-26', autor_nome: 'Técnico de exemplo',
+    destaques: [{ valor: '3', rotulo: 'pontos tratados' }], tema: 'escuro',
+    itens: [
+      { nome: 'Bastidor 12 · Sala 1', bullets: ['Separamos os cordões ópticos por destino.', 'Instalamos conduítes na saída superior.'], legenda_antes: 'Cordões soltos', legenda_depois: 'Feixes organizados', fotosAntes: [f('A1')], fotosDepois: [f('D1')] },
+      { nome: 'Sala técnica 3 · lado A', bullets: ['Retiramos equipamentos desativados.', 'Descartamos caixas e sobras de cabos.'], legenda_antes: 'Equipamentos acumulados', legenda_depois: 'Área liberada', fotosAntes: [f('A2a')], fotosDepois: [f('D2a')] },
+      { nome: 'Sala técnica 3 · lado B', bullets: ['Limpamos o piso e liberamos a passagem.'], legenda_antes: 'Caixas e cabos no chão', legenda_depois: 'Sala limpa', fotosAntes: [f('A2b')], fotosDepois: [f('D2b')] },
+    ],
+  },
 ]
 
 export default function Demo() {
@@ -46,8 +56,8 @@ export default function Demo() {
           <h1>Modelos de slide<span className="p">.</span></h1>
           <p>Exemplos com fotos reais. Nada aqui é salvo.</p>
         </div>
-        <div className="seg seg-3" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
-          {['1 + 1 fotos', '2 + 2 fotos', '5 + 5 fotos'].map((r, k) => (
+        <div className="seg seg-3" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+          {['1 + 1 fotos', '2 + 2 fotos', '5 + 5 fotos', '3 itens'].map((r, k) => (
             <button key={k} className={i === k ? 'on' : ''} onClick={() => { setI(k); setTema(EXEMPLOS[k].tema) }}>{r}</button>
           ))}
         </div>
@@ -59,7 +69,7 @@ export default function Demo() {
         <aside className="painel">
           <div className="vidro">
             <h2>Baixar exemplo</h2>
-            <p className="sub">{paginas.length === 1 ? '1 slide' : '3 slides: capa, antes e depois'}</p>
+            <p className="sub">{paginas.length === 1 ? '1 slide' : `${paginas.length} slides`}</p>
             <div className="seg" style={{ marginBottom: 14 }}>
               <button className={tema === 'escuro' ? 'on' : ''} onClick={() => setTema('escuro')}>Fundo escuro</button>
               <button className={tema === 'claro' ? 'on' : ''} onClick={() => setTema('claro')}>Fundo claro</button>

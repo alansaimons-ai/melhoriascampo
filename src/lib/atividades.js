@@ -27,17 +27,31 @@ export async function urlsAssinadas(paths) {
   return paths.map((p) => cacheUrls.get(p)).filter(Boolean)
 }
 
+// Itens salvos no banco (com caminhos das fotos). Atividades antigas viram um item único.
+export function itensSalvos(at) {
+  if (Array.isArray(at.itens) && at.itens.length) return at.itens
+  return [{
+    nome: '', relato: null, bullets: at.bullets || [], legenda_antes: at.legenda_antes || '', legenda_depois: at.legenda_depois || '',
+    fotos_antes: at.fotos_antes || [], fotos_depois: at.fotos_depois || [],
+  }]
+}
+
 // Junta os dados do banco com as URLs das fotos, no formato que o Slide usa.
 export async function comFotos(at) {
-  const [fotosAntes, fotosDepois] = await Promise.all([urlsAssinadas(at.fotos_antes || []), urlsAssinadas(at.fotos_depois || [])])
-  return { ...at, autor_nome: at.autor?.nome || '', fotosAntes, fotosDepois }
+  const salvos = itensSalvos(at)
+  const itens = await Promise.all(salvos.map(async (it) => ({
+    ...it,
+    fotosAntes: await urlsAssinadas(it.fotos_antes || []),
+    fotosDepois: await urlsAssinadas(it.fotos_depois || []),
+  })))
+  return { ...at, autor_nome: at.autor?.nome || '', itens, fotosAntes: itens[0].fotosAntes, fotosDepois: itens[0].fotosDepois }
 }
 
 async function enviarFotos(userId, atividadeId, lado, itens) {
   const paths = []
   for (const [i, it] of itens.entries()) {
     if (it.path) { paths.push(it.path); continue }
-    const path = `${userId}/${atividadeId}/${lado}-${Date.now()}-${i}.jpg`
+    const path = `${userId}/${atividadeId}/${lado}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}.jpg`
     const { error } = await supabase.storage.from(BUCKET).upload(path, it.blob, { contentType: 'image/jpeg', upsert: false })
     if (error) throw new Error('Falha ao enviar foto: ' + error.message)
     paths.push(path)
@@ -45,19 +59,43 @@ async function enviarFotos(userId, atividadeId, lado, itens) {
   return paths
 }
 
-const CAMPOS = ['titulo', 'tipo', 'estacao', 'local', 'data_execucao', 'descricao_original', 'bullets', 'legenda_antes', 'legenda_depois', 'destaques', 'tema']
+const CAMPOS = ['titulo', 'tipo', 'estacao', 'local', 'data_execucao', 'descricao_original', 'destaques', 'tema']
 const limpar = (c) => Object.fromEntries(CAMPOS.map((k) => [k, c[k]]))
 
-// itens de foto: { path } para fotos já salvas, { blob } para fotos novas
-export async function salvarNovaAtividade(userId, campos, antes, depois) {
+// itensForm: [{ nome, relato, bullets, legenda_antes, legenda_depois, antes:[{path}|{blob}], depois:[...] }]
+// Envia as fotos de cada item e monta a linha do banco. Os campos do topo espelham o 1º item
+// (e juntam todas as fotos) para a biblioteca, a planilha e versões antigas continuarem funcionando.
+async function montarLinha(userId, id, campos, itensForm, enviados) {
+  const itens = []
+  for (const it of itensForm) {
+    const fotos_antes = await enviarFotos(userId, id, 'antes', it.antes)
+    enviados.push(...fotos_antes.filter((p) => !it.antes.some((x) => x.path === p)))
+    const fotos_depois = await enviarFotos(userId, id, 'depois', it.depois)
+    enviados.push(...fotos_depois.filter((p) => !it.depois.some((x) => x.path === p)))
+    itens.push({
+      nome: (it.nome || '').trim(), relato: it.relato || null, bullets: it.bullets || [],
+      legenda_antes: it.legenda_antes || '', legenda_depois: it.legenda_depois || '', fotos_antes, fotos_depois,
+    })
+  }
+  const primeiro = itens[0]
+  const varios = itens.length > 1
+  return {
+    ...limpar(campos),
+    itens,
+    bullets: varios ? itens.map((it, i) => `${it.nome || `Item ${i + 1}`}: ${it.bullets[0] || ''}`.trim()) : primeiro.bullets,
+    legenda_antes: varios ? '' : primeiro.legenda_antes,
+    legenda_depois: varios ? '' : primeiro.legenda_depois,
+    fotos_antes: itens.flatMap((it) => it.fotos_antes),
+    fotos_depois: itens.flatMap((it) => it.fotos_depois),
+  }
+}
+
+export async function salvarNovaAtividade(userId, campos, itensForm) {
   const id = uid()
-  let enviados = []
+  const enviados = []
   try {
-    const fotos_antes = await enviarFotos(userId, id, 'antes', antes)
-    enviados = [...fotos_antes]
-    const fotos_depois = await enviarFotos(userId, id, 'depois', depois)
-    enviados = [...enviados, ...fotos_depois]
-    const { error } = await supabase.from('atividades').insert({ id, autor_id: userId, ...limpar(campos), fotos_antes, fotos_depois })
+    const linha = await montarLinha(userId, id, campos, itensForm, enviados)
+    const { error } = await supabase.from('atividades').insert({ id, autor_id: userId, ...linha })
     if (error) throw error
     return id
   } catch (e) {
@@ -66,20 +104,21 @@ export async function salvarNovaAtividade(userId, campos, antes, depois) {
   }
 }
 
-export async function atualizarAtividade(userId, original, campos, antes, depois) {
-  const fotos_antes = await enviarFotos(userId, original.id, 'antes', antes)
-  const fotos_depois = await enviarFotos(userId, original.id, 'depois', depois)
-  const { error } = await supabase.from('atividades').update({ ...limpar(campos), fotos_antes, fotos_depois }).eq('id', original.id)
-  if (error) throw error
-  const manter = new Set([...fotos_antes, ...fotos_depois])
-  const remover = [...(original.fotos_antes || []), ...(original.fotos_depois || [])].filter((p) => !manter.has(p))
+export async function atualizarAtividade(userId, original, campos, itensForm) {
+  const enviados = []
+  const linha = await montarLinha(userId, original.id, campos, itensForm, enviados)
+  const { error } = await supabase.from('atividades').update(linha).eq('id', original.id)
+  if (error) { if (enviados.length) await supabase.storage.from(BUCKET).remove(enviados); throw error }
+  const manter = new Set([...linha.fotos_antes, ...linha.fotos_depois])
+  const antigos = itensSalvos(original).flatMap((it) => [...(it.fotos_antes || []), ...(it.fotos_depois || [])])
+  const remover = [...new Set([...antigos, ...(original.fotos_antes || []), ...(original.fotos_depois || [])])].filter((p) => !manter.has(p))
   if (remover.length) await supabase.storage.from(BUCKET).remove(remover)
 }
 
 export async function excluirAtividade(at) {
   const { error } = await supabase.from('atividades').delete().eq('id', at.id)
   if (error) throw error
-  const fotos = [...(at.fotos_antes || []), ...(at.fotos_depois || [])]
+  const fotos = [...new Set([...(at.fotos_antes || []), ...(at.fotos_depois || []), ...itensSalvos(at).flatMap((it) => [...(it.fotos_antes || []), ...(it.fotos_depois || [])])])]
   if (fotos.length) await supabase.storage.from(BUCKET).remove(fotos)
 }
 
@@ -107,10 +146,12 @@ export async function adminUsuarios(acao, params = {}) {
 
 // Planilha com todas as atividades (abre no Excel; separador ";" e BOM para acentos)
 export function gerarCSV(lista) {
-  const col = ['Data', 'Estação', 'Local', 'Tipo', 'Título', 'O que foi feito', 'Técnico', 'Fotos antes', 'Fotos depois', 'Cadastrado em']
+  const col = ['Data', 'Estação', 'Local', 'Tipo', 'Título', 'Itens', 'O que foi feito', 'Técnico', 'Fotos antes', 'Fotos depois', 'Cadastrado em']
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const linhas = lista.map((a) => [
-    a.data_execucao, a.estacao, a.local, a.tipo, a.titulo, (a.bullets || []).join(' '),
+    a.data_execucao, a.estacao, a.local, a.tipo, a.titulo,
+    itensSalvos(a).map((it, i) => it.nome || `Item ${i + 1}`).join(' | '),
+    itensSalvos(a).flatMap((it) => it.bullets || []).join(' '),
     a.autor?.nome || '', (a.fotos_antes || []).length, (a.fotos_depois || []).length, (a.criado_em || '').slice(0, 10),
   ].map(esc).join(';'))
   return '﻿' + [col.map(esc).join(';'), ...linhas].join('\r\n')

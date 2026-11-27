@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { obterAtividade, comFotos, excluirAtividade } from '../lib/atividades'
-import { planejarSlides, formatarData } from '../lib/layout'
+import { planejarSlides, formatarData, itensDe } from '../lib/layout'
 import { useAuth } from '../lib/auth'
 import SlidePreview from '../components/SlidePreview'
 import Downloads from '../components/Downloads'
@@ -50,7 +50,7 @@ export default function Detalhe() {
         <aside className="painel">
           <div className="vidro">
             <h2>Baixar</h2>
-            <p className="sub">{paginas.length === 1 ? '1 slide' : '3 slides'} · o arquivo pode ser baixado de novo quando quiser</p>
+            <p className="sub">{paginas.length === 1 ? '1 slide' : `${paginas.length} slides`}{itensDe(at).length > 1 ? ` · ${itensDe(at).length} itens` : ''} · baixe de novo quando quiser</p>
             <div className="seg" style={{ marginBottom: 14 }}>
               <button className={tema === 'escuro' ? 'on' : ''} onClick={() => setTema('escuro')}>Fundo escuro</button>
               <button className={tema === 'claro' ? 'on' : ''} onClick={() => setTema('claro')}>Fundo claro</button>
@@ -79,7 +79,7 @@ export default function Detalhe() {
         <div className="modal-fundo" onClick={() => !excluindo && setConfirmar(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>Excluir atividade?</h2>
-            <p>“{at.titulo}” e suas {at.fotosAntes.length + at.fotosDepois.length} fotos serão apagadas de forma permanente. Não é possível desfazer.</p>
+            <p>“{at.titulo}” e suas {itensDe(at).reduce((n, it) => n + it.fotosAntes.length + it.fotosDepois.length, 0)} fotos serão apagadas de forma permanente. Não é possível desfazer.</p>
             <div className="acoes" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
               <button className="btn" disabled={excluindo} onClick={() => setConfirmar(false)}>Cancelar</button>
               <button className="btn perigo" disabled={excluindo} onClick={excluir}>{excluindo ? <span className="spin" /> : 'Excluir definitivamente'}</button>

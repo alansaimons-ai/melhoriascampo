@@ -1,5 +1,5 @@
 import { TEMAS } from '../lib/config'
-import { gradeGaleria, linhaMeta, tamanhoTitulo, formatarData } from '../lib/layout'
+import { gradeGaleria, linhaMeta, tamanhoTitulo, formatarData, itensDe, visaoItem } from '../lib/layout'
 import { logoOficial } from '../lib/logo'
 import './slide.css'
 
@@ -15,9 +15,9 @@ export default function Slide({ atividade: at, tema = 'escuro', pagina = { tipo:
   return (
     <div className={`sl sl-${tema}`} style={vars}>
       <div className="sl-dots" />
-      {pagina.tipo === 'galeria'
-        ? <Galeria at={at} lado={pagina.lado} />
-        : <Principal at={at} capa={pagina.tipo === 'capa'} />}
+      {pagina.tipo === 'resumo' ? <Resumo at={at} />
+        : pagina.tipo === 'galeria' ? <Galeria at={visaoItem(at, pagina.item || 0)} lado={pagina.lado} />
+          : <Principal at={visaoItem(at, pagina.item || 0)} capa={pagina.tipo === 'capa'} />}
       <div className="sl-foot">
         <div className="sl-data"><i /><i /><i className="l" />{pag && <b>{pag}</b>}</div>
         <Logo cor={t.logo} />
@@ -42,9 +42,9 @@ function Principal({ at, capa }) {
   return (
     <div className="sl-wrap">
       <div className="sl-left">
-        <div className="sl-kicker">{at.tipo}</div>
+        <div className="sl-kicker">{at.kicker || at.tipo}</div>
         <h1 style={{ fontSize: tamanhoTitulo(at.titulo) }}>{at.titulo}<span className="sl-ponto">.</span></h1>
-        <div className="sl-meta">{linhaMeta(at)}</div>
+        <div className="sl-meta">{at.meta || linhaMeta(at)}</div>
 
         <div className="sl-card sl-card-feito">
           <h3>O que foi feito</h3>
@@ -104,12 +104,60 @@ function Galeria({ at, lado }) {
     <div className="sl-full">
       <div className="sl-full-head">
         <Tag tipo={lado} texto={lado === 'antes' ? at.legenda_antes : at.legenda_depois} />
-        <div className="sl-full-tit">{at.titulo} <span>· {linhaMeta(at)}</span></div>
+        <div className="sl-full-tit">{at.titulo} <span>· {at.meta || linhaMeta(at)}</span></div>
       </div>
       <div className="sl-grid">
         {fotos.map((src, i) => (
           <div key={i} className="sl-ph" style={{ width: `calc((100% - ${(cols - 1) * 22}px) / ${cols})`, height: `calc((100% - ${(rows - 1) * 22}px) / ${rows})` }}><img src={src} alt="" /></div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+// Slide de abertura quando o trabalho tem vários equipamentos/segmentos.
+function Resumo({ at }) {
+  const itens = itensDe(at)
+  const visiveis = itens.slice(0, 6)
+  const { cols, rows } = gradeGaleria(visiveis.length)
+  const destaques = (at.destaques || []).filter((d) => d?.valor)
+  return (
+    <div className="sl-wrap">
+      <div className="sl-left">
+        <div className="sl-kicker">{at.tipo}</div>
+        <h1 style={{ fontSize: tamanhoTitulo(at.titulo) }}>{at.titulo}<span className="sl-ponto">.</span></h1>
+        <div className="sl-meta">{linhaMeta(at)}</div>
+        <div className="sl-card sl-card-feito">
+          <h3>{itens.length} itens neste trabalho</h3>
+          <ol className="sl-itens" style={itens.length > 6 ? { fontSize: 18 } : undefined}>
+            {itens.map((it, i) => (
+              <li key={i}><b>{String(i + 1).padStart(2, '0')}</b><span>{it.nome || `Item ${i + 1}`}{it.legenda_depois ? <em> — {it.legenda_depois}</em> : null}</span></li>
+            ))}
+          </ol>
+          {destaques.length > 0 && (
+            <div className="sl-nums">
+              {destaques.map((d, i) => <div key={i} className="sl-num"><b>{d.valor}</b><small>{d.rotulo}</small></div>)}
+            </div>
+          )}
+        </div>
+        <div className="sl-card sl-facts">
+          <div><small>Técnico</small><span>{at.autor_nome || '—'}</span></div>
+          <div><small>Data</small><span>{formatarData(at.data_execucao)}</span></div>
+          <div><small>Estação</small><span>{at.estacao || '—'}</span></div>
+          <div><small>Local</small><span>{at.local || '—'}</span></div>
+        </div>
+      </div>
+      <div className="sl-resumo-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+        {visiveis.map((it, i) => {
+          const src = (it.fotosDepois || [])[0] || (it.fotosAntes || [])[0]
+          return (
+            <div key={i} className="sl-ph sl-tile">
+              {src && <img src={src} alt="" />}
+              <div className="sl-tile-rot"><b>{i + 1}</b><span>{it.nome || `Item ${i + 1}`}</span></div>
+              {i === 5 && itens.length > 6 && <div className="sl-tile-mais">+{itens.length - 6}</div>}
+            </div>
+          )
+        })}
       </div>
     </div>
   )

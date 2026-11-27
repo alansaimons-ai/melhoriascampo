@@ -53,3 +53,19 @@
 .sl-logo{font:600 46px/1 'DM Sans';letter-spacing:-.03em;display:flex;align-items:flex-start}
 .sl-logo-q{width:9px;height:9px;background:#FFD919;display:inline-block;margin:13px 3px 0}
 .sl-logo-img{height:44px;width:auto;display:block}
+
+/* Resumo de trabalho com vários itens */
+.sl-itens{list-style:none;font-size:21px;overflow:hidden}
+.sl-itens li{display:flex;gap:16px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--cardb);line-height:1.3}
+.sl-itens li:last-child{border-bottom:0}
+.sl-itens li b{font:500 .9em 'DM Sans';color:#FFD919;flex:0 0 auto;min-width:30px}
+.sl-claro .sl-itens li b{color:#694A00}
+.sl-itens li span{font-weight:500;min-width:0}
+.sl-itens li em{font-style:normal;font-weight:400;color:var(--sub)}
+.sl-resumo-grid{display:grid;gap:18px;min-height:0}
+.sl-tile{position:relative}
+.sl-tile-rot{position:absolute;left:14px;right:14px;bottom:14px;display:flex;align-items:center;gap:10px;min-width:0}
+.sl-tile-rot b{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:#FFD919;color:#000;display:flex;align-items:center;justify-content:center;font:600 18px 'DM Sans'}
+.sl-tile-rot span{font:600 18px 'Inter';color:#fff;background:rgba(20,20,28,.72);padding:7px 12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-tile-mais{position:absolute;inset:0;background:rgba(20,20,28,.6);display:flex;align-items:center;justify-content:center;font:500 64px 'DM Sans';color:#fff}
+.sl-itens li{padding-left:0}.sl-itens li:before{display:none}

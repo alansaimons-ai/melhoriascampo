@@ -63,9 +63,12 @@ create table if not exists public.atividades (
   tema               text not null default 'escuro' check (tema in ('escuro','claro')),
   fotos_antes        text[] not null default '{}',
   fotos_depois       text[] not null default '{}',
+  itens              jsonb not null default '[]'::jsonb,   -- equipamentos/segmentos do trabalho
   criado_em          timestamptz not null default now(),
   atualizado_em      timestamptz not null default now()
 );
+
+alter table public.atividades add column if not exists itens jsonb not null default '[]'::jsonb;
 
 create index if not exists atividades_data_idx on public.atividades (data_execucao desc);
 create index if not exists atividades_autor_idx on public.atividades (autor_id);

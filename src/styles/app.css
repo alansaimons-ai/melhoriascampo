@@ -147,6 +147,27 @@ table.tab{width:100%;border-collapse:collapse}
 .modal h2{font-size:22px;margin-bottom:8px}
 .modal p{color:var(--txt2);line-height:1.5}
 
+/* Itens (equipamentos/segmentos) */
+.itens-ed{display:flex;flex-direction:column;gap:14px}
+.item-ed{min-width:0}
+.item-varios{border:1px solid var(--linha);border-radius:16px;padding:16px;background:rgba(0,0,0,.14)}
+.item-cab{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.item-num{width:28px;height:28px;border-radius:50%;background:var(--amarelo);color:#000;display:grid;place-items:center;font:600 14px 'DM Sans';flex:0 0 auto}
+.item-fotos{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.item-fotos > *{min-width:0}
+.item-rot{font-size:13px;font-weight:500;color:var(--txt2);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.item-revisao{margin-top:16px;padding-top:16px;border-top:1px dashed var(--linha)}
+.item-fechado{display:flex;align-items:center;gap:14px;border:1px solid var(--linha);border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.14)}
+.item-mini{width:64px;height:48px;border-radius:8px;overflow:hidden;background:#0004;flex:0 0 auto}
+.item-mini img{width:100%;height:100%;object-fit:cover;display:block}
+.item-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.item-info b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-info span{font-size:12.5px;color:var(--txt3)}
+.btn-add{width:100%;margin-top:14px;border-style:dashed;padding:14px;color:var(--amarelo)}
+.badge-itens{margin-left:8px;padding:2px 7px;border-radius:6px;background:rgba(255,217,25,.14);letter-spacing:.06em}
+.item-fotos .drop{padding:16px 12px}
+.item-fotos .thumbs{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+
 /* ---------- Compatibilidade e celular ---------- */
 .lado > *,.previas,.preview,.cards > *,.grade2 > *,.filtros > *{min-width:0}
 .campo-data{flex-direction:row!important;align-items:center;gap:10px!important}
@@ -188,6 +209,8 @@ button,a,.chk{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 }
 @media (max-width:620px){
   .grade2{grid-template-columns:1fr}
+  .item-fotos{grid-template-columns:1fr}
+  .item-varios{padding:12px}
   .cab h1{font-size:30px}
   .cab{margin-bottom:20px}
   .cab .acoes{width:100%}
@@ -200,6 +223,7 @@ button,a,.chk{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   .thumbs{grid-template-columns:repeat(3,1fr);gap:8px}
   .thumb .ctl button{width:32px;height:32px;font-size:15px}
   .seg-3{width:100%}
+  .seg-3 button{padding:9px 4px;font-size:12px}
   .downloads .btn{padding:14px 16px}
   .barra-sel .acoes .btn{flex:1}
   .modal{padding:20px}

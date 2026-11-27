@@ -7,7 +7,7 @@ import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
 import Slide from '../components/Slide'
 import { TEMAS } from './config'
-import { planejarSlides, gradeGaleria, linhaMeta, tamanhoTitulo, formatarData, nomeArquivo } from './layout'
+import { planejarSlides, gradeGaleria, linhaMeta, tamanhoTitulo, formatarData, nomeArquivo, itensDe, visaoItem } from './layout'
 import { urlParaDataURL, recortarCover, fundoPontilhado } from './imagens'
 import { logoOficial } from './logo'
 import { baixarArquivo } from './atividades'
@@ -21,11 +21,9 @@ const temaDe = (at, override) => (override || at.tema || 'escuro')
 const ehSafari = typeof navigator !== 'undefined' && /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)
 
 async function prepararFotos(at) {
-  const [fotosAntes, fotosDepois] = await Promise.all([
-    Promise.all((at.fotosAntes || []).map(urlParaDataURL)),
-    Promise.all((at.fotosDepois || []).map(urlParaDataURL)),
-  ])
-  return { ...at, fotosAntes, fotosDepois }
+  const conv = (lista) => Promise.all((lista || []).map(urlParaDataURL))
+  const itens = await Promise.all(itensDe(at).map(async (it) => ({ ...it, fotosAntes: await conv(it.fotosAntes), fotosDepois: await conv(it.fotosDepois) })))
+  return { ...at, itens, fotosAntes: itens[0].fotosAntes, fotosDepois: itens[0].fotosDepois }
 }
 
 // ---------- Renderização HTML -> imagem ----------
@@ -149,13 +147,13 @@ async function fotoNaCaixa(s, src, x, y, w, h, t) {
   s.addImage({ data, x: IN(x), y: IN(y), w: IN(w), h: IN(h) })
 }
 
-async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo) {
+async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo, resumo = false) {
   const s = pptx.addSlide()
   s.background = { data: fundo }
 
   // Coluna de texto
   let y = 64
-  s.addText(String(at.tipo || '').toUpperCase(), { x: IN(96), y: IN(y), w: IN(560), h: IN(28), fontFace: PPT_FONTE_TEXTO, fontSize: PT(20), bold: true, charSpacing: 3, color: hex(t.kicker), margin: 0 })
+  s.addText(String(at.kicker || at.tipo || '').toUpperCase(), { x: IN(96), y: IN(y), w: IN(560), h: IN(28), fontFace: PPT_FONTE_TEXTO, fontSize: PT(20), bold: true, charSpacing: 3, color: hex(t.kicker), margin: 0 })
   y += 28 + 16
   const ft = tamanhoTitulo(at.titulo)
   const linT = linhasEstimadas(at.titulo + '.', 560, ft, 0.47)
@@ -165,19 +163,29 @@ async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo) {
     { text: '.', options: { color: 'FFD919' } },
   ], { x: IN(96), y: IN(y), w: IN(560), h: IN(hT), fontFace: PPT_FONTE_TITULO, fontSize: PT(ft), margin: 0, valign: 'top', lineSpacingMultiple: 0.95 })
   y += hT + 16
-  s.addText(linhaMeta(at), { x: IN(96), y: IN(y), w: IN(560), h: IN(30), fontFace: PPT_FONTE_TITULO, fontSize: PT(22), color: hex(t.sub), margin: 0 })
+  s.addText(at.meta || linhaMeta(at), { x: IN(96), y: IN(y), w: IN(560), h: IN(30), fontFace: PPT_FONTE_TITULO, fontSize: PT(22), color: hex(t.sub), margin: 0 })
   y += 30 + 26
 
   const yFacts = 952 - 150
   const card = (cy, ch) => s.addShape('roundRect', { x: IN(96), y: IN(cy), w: IN(560), h: IN(ch), rectRadius: IN(20), fill: { color: t.cardSolido }, line: { color: t.cardBordaSolida, width: 0.75 } })
   const hCard = yFacts - 26 - y
   card(y, hCard)
-  s.addText('O QUE FOI FEITO', { x: IN(128), y: IN(y + 28), w: IN(496), h: IN(24), fontFace: PPT_FONTE_TEXTO, fontSize: PT(17), bold: true, charSpacing: 3, color: hex(t.sub), margin: 0 })
+  const itensResumo = resumo ? itensDe(at) : []
+  s.addText(resumo ? `${itensResumo.length} ITENS NESTE TRABALHO` : 'O QUE FOI FEITO', { x: IN(128), y: IN(y + 28), w: IN(496), h: IN(24), fontFace: PPT_FONTE_TEXTO, fontSize: PT(17), bold: true, charSpacing: 3, color: hex(t.sub), margin: 0 })
 
   const destaques = (at.destaques || []).filter((d) => d?.valor)
   const hNums = destaques.length ? 96 : 0
-  const bullets = at.bullets || []
+  const bullets = resumo ? [] : at.bullets || []
   const longo = bullets.join(' ').length > 360 || bullets.length > 4
+  if (resumo) {
+    s.addText(itensResumo.map((it, i) => ({
+      text: `${String(i + 1).padStart(2, '0')}   ${it.nome || `Item ${i + 1}`}${it.legenda_depois ? ` — ${it.legenda_depois}` : ''}`,
+      options: { paraSpaceAfter: 8, breakLine: true },
+    })), {
+      x: IN(128), y: IN(y + 66), w: IN(496), h: IN(hCard - 66 - 24 - hNums), fontFace: PPT_FONTE_TEXTO, fontSize: PT(itensResumo.length > 6 ? 18 : 21),
+      color: hex(t.fg), margin: 0, valign: 'top', lineSpacingMultiple: 1.1, fit: 'shrink',
+    })
+  }
   if (bullets.length) {
     s.addText(bullets.map((b) => ({ text: b, options: { bullet: { characterCode: '25A0', indent: 18 }, paraSpaceAfter: 6 } })), {
       x: IN(128), y: IN(y + 66), w: IN(496), h: IN(hCard - 66 - 24 - hNums), fontFace: PPT_FONTE_TEXTO, fontSize: PT(longo ? 19 : 21),
@@ -198,6 +206,23 @@ async function slidePrincipal(pptx, at, t, tema, capa, numero, total, fundo) {
     s.addText(k, { x: IN(fx), y: IN(fy), w: IN(240), h: IN(20), fontFace: PPT_FONTE_TEXTO, fontSize: PT(14), charSpacing: 2, color: hex(t.sub), margin: 0 })
     s.addText(String(v), { x: IN(fx), y: IN(fy + 20), w: IN(240), h: IN(28), fontFace: PPT_FONTE_TITULO, fontSize: PT(20), color: hex(t.fg), margin: 0 })
   })
+
+  if (resumo) {
+    // Mosaico com a foto principal de cada item
+    const vis = itensResumo.slice(0, 6)
+    const { cols, rows } = gradeGaleria(vis.length)
+    const gx = 712, gy = 64, gw = 1112, gh = 888, gg = 18
+    const cw = (gw - gg * (cols - 1)) / cols, ch = (gh - gg * (rows - 1)) / rows
+    for (const [i, it] of vis.entries()) {
+      const x = gx + (i % cols) * (cw + gg), yy = gy + Math.floor(i / cols) * (ch + gg)
+      const src = (it.fotosDepois || [])[0] || (it.fotosAntes || [])[0]
+      if (src) await fotoNaCaixa(s, src, x, yy, cw, ch, t)
+      s.addText(String(i + 1), { shape: 'ellipse', x: IN(x + 14), y: IN(yy + ch - 52), w: IN(38), h: IN(38), fill: { color: 'FFD919' }, color: '000000', fontFace: PPT_FONTE_TITULO, fontSize: PT(18), bold: true, align: 'center', valign: 'middle', margin: 0 })
+      s.addText(it.nome || `Item ${i + 1}`, { shape: 'roundRect', rectRadius: IN(10), x: IN(x + 62), y: IN(yy + ch - 52), w: IN(Math.max(80, cw - 80)), h: IN(38), fill: { color: '14141C', transparency: 28 }, color: 'FFFFFF', fontFace: PPT_FONTE_TEXTO, fontSize: PT(18), bold: true, valign: 'middle', margin: [0, 8, 0, 8] })
+    }
+    rodape(s, t, tema, numero, total)
+    return
+  }
 
   // Colunas de fotos
   const x0 = 712, colW = 545, gap = 22
@@ -226,7 +251,7 @@ async function slideGaleria(pptx, at, t, tema, lado, numero, total, fundo) {
   const pw = pilula(s, 96, 64, lado, t)
   s.addText([
     { text: at.titulo + (legenda ? ` — ${legenda}` : ''), options: { color: hex(t.fg), fontSize: PT(26) } },
-    { text: `  ·  ${linhaMeta(at)}`, options: { color: hex(t.sub), fontSize: PT(20) } },
+    { text: `  ·  ${at.meta || linhaMeta(at)}`, options: { color: hex(t.sub), fontSize: PT(20) } },
   ], { x: IN(96 + pw + 28), y: IN(64), w: IN(1728 - pw - 28), h: IN(42), fontFace: PPT_FONTE_TITULO, margin: 0, valign: 'middle' })
 
   const { cols, rows } = gradeGaleria(fotos.length)
@@ -254,8 +279,9 @@ export async function exportarPPTX(atividades, temaOverride) {
     if (!fundos[tema]) fundos[tema] = fundoPontilhado(t.bg, t.ponto)
     const paginas = planejarSlides(at)
     for (const [i, p] of paginas.entries()) {
-      if (p.tipo === 'galeria') await slideGaleria(pptx, at, t, tema, p.lado, i + 1, paginas.length, fundos[tema])
-      else await slidePrincipal(pptx, at, t, tema, p.tipo === 'capa', i + 1, paginas.length, fundos[tema])
+      if (p.tipo === 'resumo') await slidePrincipal(pptx, at, t, tema, false, i + 1, paginas.length, fundos[tema], true)
+      else if (p.tipo === 'galeria') await slideGaleria(pptx, visaoItem(at, p.item || 0), t, tema, p.lado, i + 1, paginas.length, fundos[tema])
+      else await slidePrincipal(pptx, visaoItem(at, p.item || 0), t, tema, p.tipo === 'capa', i + 1, paginas.length, fundos[tema])
     }
   }
   const nome = atividades.length === 1 ? nomeArquivo(atividades[0], 'pptx') : `atividades_${new Date().toISOString().slice(0, 10)}.pptx`
