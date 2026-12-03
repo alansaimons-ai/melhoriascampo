@@ -14,17 +14,21 @@ export function AuthProvider({ children }) {
     return () => sub.subscription.unsubscribe()
   }, [])
 
+  const carregarPerfil = (id) => supabase.from('profiles').select('*').eq('id', id).single()
+    .then(({ data }) => { setPerfil(data); setCarregando(false) })
+
   useEffect(() => {
     if (!sessao?.user) return
     setCarregando(true)
-    supabase.from('profiles').select('*').eq('id', sessao.user.id).single()
-      .then(({ data }) => { setPerfil(data); setCarregando(false) })
+    carregarPerfil(sessao.user.id)
   }, [sessao?.user?.id])
 
   const valor = {
     sessao, perfil, carregando,
     usuario: sessao?.user || null,
     isAdmin: perfil?.role === 'admin',
+    supervisao: perfil?.supervisao || null,
+    recarregarPerfil: () => sessao?.user && carregarPerfil(sessao.user.id),
     entrar: (email, senha) => supabase.auth.signInWithPassword({ email, password: senha }),
     sair: () => supabase.auth.signOut(),
   }

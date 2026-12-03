@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
-import { DOMINIO_AUTOCADASTRO } from '../lib/config'
+import { DOMINIO_AUTOCADASTRO, SUPERVISOES, NOME_SUPERVISAO } from '../lib/config'
 
 export default function Login() {
   const { entrar } = useAuth()
@@ -10,6 +10,7 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [senha2, setSenha2] = useState('')
+  const [supervisao, setSupervisao] = useState('')
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -34,9 +35,10 @@ export default function Login() {
     }
     if (senha.length < 8) { setErro('A senha precisa ter no mínimo 8 caracteres.'); return }
     if (senha !== senha2) { setErro('As senhas não conferem.'); return }
+    if (!supervisao) { setErro('Escolha sua supervisão: SP ou RJ.'); return }
     setEnviando(true)
     try {
-      const { data, error } = await supabase.functions.invoke('cadastro', { body: { nome, email: mail, senha } })
+      const { data, error } = await supabase.functions.invoke('cadastro', { body: { nome, email: mail, senha, supervisao } })
       if (error) {
         let msg = error.message
         try { msg = (await error.context.json()).erro || msg } catch { /* sem corpo */ }
@@ -90,6 +92,17 @@ export default function Login() {
             <label className="campo">Nome completo
               <input autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} required minLength={3} />
             </label>
+          )}
+          {modo === 'cadastrar' && (
+            <div className="campo">Supervisão
+              <div className="escolha-sup compacta">
+                {SUPERVISOES.map((s) => (
+                  <button key={s} type="button" className={supervisao === s ? 'on' : ''} onClick={() => setSupervisao(s)}>
+                    <b>{s}</b><span>{NOME_SUPERVISAO[s]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           <label className="campo">E-mail{modo === 'cadastrar' ? ` corporativo (@${DOMINIO_AUTOCADASTRO})` : ''}
             <input type="email" autoComplete={modo === 'entrar' ? 'username' : 'email'} inputMode="email" autoCapitalize="none"

@@ -82,7 +82,8 @@ label.campo{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weigh
 .aviso.ok{background:rgba(121,217,136,.10);border:1px solid rgba(121,217,136,.35);color:var(--ok)}
 
 /* Biblioteca */
-.filtros{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr;gap:12px;margin-bottom:22px}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+.filtros .campo-busca{grid-column:span 2}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
 .card-at{position:relative;background:var(--vidro);border:1px solid var(--linha);border-radius:18px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column;transition:.15s}
 .card-at:hover{border-color:rgba(255,217,25,.5);transform:translateY(-2px)}
@@ -146,6 +147,21 @@ table.tab{width:100%;border-collapse:collapse}
 .modal{width:100%;max-width:460px;background:var(--bg2);border:1px solid var(--linha);border-radius:20px;padding:26px}
 .modal h2{font-size:22px;margin-bottom:8px}
 .modal p{color:var(--txt2);line-height:1.5}
+
+/* Supervisão (SP / RJ) */
+.chip-sup{display:inline-flex;align-items:center;gap:4px;font:600 11.5px 'Inter';letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:rgba(133,167,255,.14);color:#cfdcff;border:1px solid rgba(133,167,255,.3)}
+.chip-sup b{color:#fff}
+.chip-sup.mini{margin-right:8px;padding:1px 7px;font-size:10.5px}
+.escolha-sup{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.escolha-sup button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:18px;border-radius:16px;border:1.5px solid var(--linha);background:var(--vidro);color:var(--txt);cursor:pointer;text-align:left}
+.escolha-sup button b{font:500 34px/1 'DM Sans'}
+.escolha-sup button span{font-size:13px;color:var(--txt2)}
+.escolha-sup button.on{border-color:var(--amarelo);background:rgba(255,217,25,.08);box-shadow:0 0 0 3px rgba(255,217,25,.15)}
+.escolha-sup button.on b{color:var(--amarelo)}
+.escolha-sup.compacta button{padding:12px 14px;flex-direction:row;align-items:center;gap:10px}
+.escolha-sup.compacta button b{font-size:22px}
+.valor-fixo{padding:12px 14px;border-radius:12px;border:1px dashed var(--linha);color:var(--txt);font-size:15px}
+select.pendente{border-color:rgba(255,185,135,.6);color:var(--erro)}
 
 /* Classificação mensal na biblioteca */
 .grupo-mes{margin-bottom:30px}

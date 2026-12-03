@@ -127,3 +127,79 @@ create policy "mc_fotos_delete" on storage.objects for delete to authenticated
 --   select id, email, 'Seu Nome', 'admin' from auth.users where email = 'seu.email@vtal.com'
 --   on conflict (id) do update set role = 'admin';
 -- =====================================================================
+
+-- =====================================================================
+-- Supervisão (SP / RJ) — técnico vê só a da própria supervisão; admin vê tudo.
+-- =====================================================================
+alter table public.profiles add column if not exists supervisao text check (supervisao in ('SP','RJ'));
+alter table public.atividades add column if not exists supervisao text not null default 'SP' check (supervisao in ('SP','RJ'));
+create index if not exists atividades_supervisao_idx on public.atividades (supervisao);
+
+create or replace function public.mc_minha_supervisao()
+returns text language sql stable security definer set search_path = public as $$
+  select supervisao from public.profiles where id = auth.uid();
+$$;
+
+create or replace function public.mc_handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.raw_user_meta_data->>'app', '') = 'melhorias' then
+    insert into public.profiles (id, email, nome, role, supervisao)
+    values (new.id, new.email,
+      coalesce(new.raw_user_meta_data->>'nome', split_part(new.email, '@', 1)),
+      case when new.raw_user_meta_data->>'role' = 'admin' then 'admin' else 'tecnico' end,
+      case when new.raw_user_meta_data->>'supervisao' in ('SP','RJ') then new.raw_user_meta_data->>'supervisao' end)
+    on conflict (id) do nothing;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.mc_atividade_supervisao()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.mc_is_admin() then
+    if new.supervisao is null or new.supervisao not in ('SP','RJ') then
+      new.supervisao := coalesce(public.mc_minha_supervisao(), 'SP');
+    end if;
+  else
+    if public.mc_minha_supervisao() is null then
+      raise exception 'Escolha sua supervisão (SP ou RJ) antes de cadastrar atividades.';
+    end if;
+    new.supervisao := public.mc_minha_supervisao();
+  end if;
+  return new;
+end $$;
+drop trigger if exists atividades_supervisao on public.atividades;
+create trigger atividades_supervisao before insert on public.atividades
+  for each row execute function public.mc_atividade_supervisao();
+
+create or replace function public.mc_definir_supervisao(s text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if s not in ('SP','RJ') then raise exception 'Supervisão inválida.'; end if;
+  update public.profiles set supervisao = s where id = auth.uid() and supervisao is null;
+end $$;
+
+drop policy if exists "mc_ativ_select" on public.atividades;
+create policy "mc_ativ_select" on public.atividades for select to authenticated
+  using (public.mc_is_admin() or (public.mc_tem_perfil() and supervisao = public.mc_minha_supervisao()));
+
+create or replace function public.mc_pode_ver_foto(caminho text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.mc_is_admin()
+    or split_part(caminho, '/', 1) = auth.uid()::text
+    or exists (select 1 from public.atividades a
+               where a.supervisao = public.mc_minha_supervisao()
+                 and (caminho = any(a.fotos_antes) or caminho = any(a.fotos_depois)));
+$$;
+drop policy if exists "mc_fotos_select" on storage.objects;
+create policy "mc_fotos_select" on storage.objects for select to authenticated
+  using (bucket_id = 'fotos' and public.mc_tem_perfil() and public.mc_pode_ver_foto(name));
+
+revoke execute on function public.mc_atividade_supervisao() from public, anon, authenticated;
+revoke execute on function public.mc_minha_supervisao() from public, anon;
+revoke execute on function public.mc_definir_supervisao(text) from public, anon;
+revoke execute on function public.mc_pode_ver_foto(text) from public, anon;
+grant execute on function public.mc_minha_supervisao() to authenticated;
+grant execute on function public.mc_definir_supervisao(text) to authenticated;
+grant execute on function public.mc_pode_ver_foto(text) to authenticated;

@@ -16,7 +16,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ erro: 'Método não permitido.' }, 405)
   try {
-    const { nome, email, senha } = await req.json()
+    const { nome, email, senha, supervisao } = await req.json()
+    const sup = String(supervisao || '').toUpperCase()
     const mail = String(email || '').trim().toLowerCase()
     const nomeLimpo = String(nome || '').trim().replace(/\s+/g, ' ').slice(0, 80)
 
@@ -27,11 +28,12 @@ Deno.serve(async (req) => {
       return json({ erro: `O autocadastro é só para e-mails @${DOMINIOS_PERMITIDOS.join(' ou @')}. Para outros e-mails, peça ao administrador da ferramenta.` }, 403)
     }
     if (String(senha || '').length < 8) return json({ erro: 'A senha precisa ter no mínimo 8 caracteres.' }, 400)
+    if (!['SP', 'RJ'].includes(sup)) return json({ erro: 'Escolha sua supervisão: SP ou RJ.' }, 400)
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
     const { data, error } = await admin.auth.admin.createUser({
       email: mail, password: senha, email_confirm: true,
-      user_metadata: { nome: nomeLimpo, role: 'tecnico', app: 'melhorias' },
+      user_metadata: { nome: nomeLimpo, role: 'tecnico', app: 'melhorias', supervisao: sup },
     })
 
     if (error) {
@@ -40,12 +42,12 @@ Deno.serve(async (req) => {
       if (!existente) return json({ erro: 'Não foi possível criar a conta: ' + error.message }, 400)
       const { data: perfil } = await admin.from('profiles').select('id').eq('id', existente.id).maybeSingle()
       if (perfil) return json({ erro: 'Este e-mail já tem cadastro. Use “Entrar” com a sua senha.' }, 409)
-      await admin.from('profiles').insert({ id: existente.id, email: mail, nome: nomeLimpo, role: 'tecnico' })
+      await admin.from('profiles').insert({ id: existente.id, email: mail, nome: nomeLimpo, role: 'tecnico', supervisao: sup })
       return json({ ok: true, existente: true, aviso: 'Este e-mail já tinha login na V.tal. Acesso liberado: entre com a senha que você já usa.' })
     }
 
     // Garante o perfil como técnico (nunca promove a admin por aqui)
-    await admin.from('profiles').upsert({ id: data.user.id, email: mail, nome: nomeLimpo, role: 'tecnico' }, { onConflict: 'id', ignoreDuplicates: true })
+    await admin.from('profiles').upsert({ id: data.user.id, email: mail, nome: nomeLimpo, role: 'tecnico', supervisao: sup }, { onConflict: 'id', ignoreDuplicates: true })
     return json({ ok: true })
   } catch (e) {
     return json({ erro: 'Erro ao cadastrar: ' + (e as Error).message }, 500)

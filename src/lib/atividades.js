@@ -59,7 +59,7 @@ async function enviarFotos(userId, atividadeId, lado, itens) {
   return paths
 }
 
-const CAMPOS = ['titulo', 'tipo', 'estacao', 'local', 'data_execucao', 'descricao_original', 'destaques', 'tema']
+const CAMPOS = ['titulo', 'tipo', 'estacao', 'local', 'data_execucao', 'descricao_original', 'destaques', 'tema', 'supervisao']
 const limpar = (c) => Object.fromEntries(CAMPOS.map((k) => [k, c[k]]))
 
 // itensForm: [{ nome, relato, bullets, legenda_antes, legenda_depois, antes:[{path}|{blob}], depois:[...] }]
@@ -146,10 +146,10 @@ export async function adminUsuarios(acao, params = {}) {
 
 // Planilha com todas as atividades (abre no Excel; separador ";" e BOM para acentos)
 export function gerarCSV(lista) {
-  const col = ['Data', 'Estação', 'Local', 'Tipo', 'Título', 'Itens', 'O que foi feito', 'Técnico', 'Fotos antes', 'Fotos depois', 'Cadastrado em']
+  const col = ['Data', 'Supervisão', 'Estação', 'Local', 'Tipo', 'Título', 'Itens', 'O que foi feito', 'Técnico', 'Fotos antes', 'Fotos depois', 'Cadastrado em']
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const linhas = lista.map((a) => [
-    a.data_execucao, a.estacao, a.local, a.tipo, a.titulo,
+    a.data_execucao, a.supervisao || '', a.estacao, a.local, a.tipo, a.titulo,
     itensSalvos(a).map((it, i) => it.nome || `Item ${i + 1}`).join(' | '),
     itensSalvos(a).flatMap((it) => it.bullets || []).join(' '),
     a.autor?.nome || '', (a.fotos_antes || []).length, (a.fotos_depois || []).length, (a.criado_em || '').slice(0, 10),

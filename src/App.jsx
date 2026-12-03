@@ -8,6 +8,7 @@ import Formulario from './pages/Formulario'
 import Detalhe from './pages/Detalhe'
 import Usuarios from './pages/Usuarios'
 import Demo from './pages/Demo'
+import EscolherSupervisao from './pages/EscolherSupervisao'
 
 export default function App() {
   if (!supabaseConfigurado) {
@@ -35,6 +36,7 @@ function Rotas() {
     </Routes>
   )
   if (!perfil) return <div className="carregando">Perfil não encontrado. Peça ao administrador para revisar seu cadastro.</div>
+  if (!isAdmin && !perfil.supervisao) return <EscolherSupervisao />
   return (
     <>
       <Topo />

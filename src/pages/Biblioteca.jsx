@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listarAtividades, urlsAssinadas, comFotos, gerarCSV, baixarArquivo, itensSalvos } from '../lib/atividades'
-import { TIPOS_ATIVIDADE } from '../lib/config'
+import { TIPOS_ATIVIDADE, SUPERVISOES, NOME_SUPERVISAO } from '../lib/config'
 import { formatarData } from '../lib/layout'
 import { useAuth } from '../lib/auth'
 import Downloads from '../components/Downloads'
@@ -10,7 +10,7 @@ const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julh
 const nomeMes = (chave) => { const [y, m] = chave.split('-'); return `${MESES[Number(m) - 1]} de ${y}` }
 
 export default function Biblioteca() {
-  const { usuario } = useAuth()
+  const { usuario, isAdmin, supervisao: minhaSup } = useAuth()
   const [lista, setLista] = useState(null)
   const [erro, setErro] = useState('')
   const [capas, setCapas] = useState({})
@@ -20,6 +20,7 @@ export default function Biblioteca() {
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   const [mes, setMes] = useState('')
+  const [sup, setSup] = useState('')
   const [fechados, setFechados] = useState(new Set())
   const [sel, setSel] = useState(new Set())
   const [selCompleta, setSelCompleta] = useState(null)
@@ -49,8 +50,9 @@ export default function Biblioteca() {
     if (de && a.data_execucao < de) return false
     if (ate && a.data_execucao > ate) return false
     if (mes && !(a.data_execucao || '').startsWith(mes)) return false
+    if (sup && (a.supervisao || 'SP') !== sup) return false
     return true
-  }), [lista, busca, tipo, autor, de, ate, mes, usuario.id])
+  }), [lista, busca, tipo, autor, de, ate, mes, sup, usuario.id])
 
   // Classificação mensal: grupos por mês de execução, do mais recente para o mais antigo
   const grupos = useMemo(() => {
@@ -64,7 +66,8 @@ export default function Biblioteca() {
       const porTipo = {}
       itens.forEach((a) => { porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1 })
       const tecnicos = new Set(itens.map((a) => a.autor_id)).size
-      return { chave, itens, porTipo: Object.entries(porTipo).sort((x, y) => y[1] - x[1]), tecnicos }
+      const porSup = SUPERVISOES.map((s) => [s, itens.filter((a) => (a.supervisao || 'SP') === s).length]).filter(([, n]) => n)
+      return { chave, itens, porTipo: Object.entries(porTipo).sort((x, y) => y[1] - x[1]), tecnicos, porSup }
     })
   }, [filtrada])
   const alternarMes = (k) => setFechados((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
@@ -91,7 +94,7 @@ export default function Biblioteca() {
         <div>
           <div className="kicker">Biblioteca</div>
           <h1>Atividades registradas<span className="p">.</span></h1>
-          <p>{lista ? `${filtrada.length} de ${lista.length} atividade(s)` : 'Carregando...'}</p>
+          <p>{isAdmin ? 'Todas as supervisões' : NOME_SUPERVISAO[minhaSup]} · {lista ? `${filtrada.length} de ${lista.length} atividade(s)` : 'Carregando...'}</p>
         </div>
         <div className="acoes">
           <button className="btn" disabled={!filtrada.length} onClick={() => baixarArquivo(gerarCSV(filtrada), `atividades_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8')}>Baixar planilha (CSV)</button>
@@ -103,6 +106,9 @@ export default function Biblioteca() {
         <label className="campo campo-busca"><input type="search" placeholder="Buscar por título, estação, técnico..." value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         <label className="campo"><select value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos os tipos</option>{TIPOS_ATIVIDADE.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label className="campo"><select value={autor} onChange={(e) => setAutor(e.target.value)}><option value="">Todos os técnicos</option><option value="eu">Minhas atividades</option>{autores.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+        {isAdmin && (
+          <label className="campo"><select value={sup} onChange={(e) => setSup(e.target.value)}><option value="">SP e RJ</option>{SUPERVISOES.map((s) => <option key={s} value={s}>{NOME_SUPERVISAO[s]}</option>)}</select></label>
+        )}
         <label className="campo"><select value={mes} onChange={(e) => setMes(e.target.value)}><option value="">Todos os meses</option>{mesesDisponiveis.map((k) => <option key={k} value={k}>{nomeMes(k)}</option>)}</select></label>
         <label className="campo campo-data"><span>De</span><input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
         <label className="campo campo-data"><span>Até</span><input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
@@ -125,6 +131,7 @@ export default function Biblioteca() {
             </button>
             <div className="grupo-resumo">
               <b>{g.itens.length}</b> atividade(s) · {g.tecnicos} técnico(s)
+              {isAdmin && <span className="grupo-tipos">{g.porSup.map(([s, n]) => <span key={s} className="chip-sup">{s} <b>{n}</b></span>)}</span>}
               <span className="grupo-tipos">{g.porTipo.map(([t, n]) => <span key={t} className="chip-tipo">{t} <b>{n}</b></span>)}</span>
             </div>
             <button className="btn peq" onClick={() => selecionarMes(g.itens)}>
@@ -140,7 +147,7 @@ export default function Biblioteca() {
               <div>{capas[a.fotos_depois?.[0]] && <img src={capas[a.fotos_depois[0]]} alt="" />}<span className="pill-d">DEPOIS</span></div>
             </div>
             <div className="info">
-              <div className="tipo">{a.tipo}{itensSalvos(a).length > 1 && <span className="badge-itens">{itensSalvos(a).length} itens</span>}</div>
+              <div className="tipo">{isAdmin && <span className="chip-sup mini">{a.supervisao || 'SP'}</span>}{a.tipo}{itensSalvos(a).length > 1 && <span className="badge-itens">{itensSalvos(a).length} itens</span>}</div>
               <h3>{a.titulo}</h3>
               <div className="meta">{a.estacao}{a.local ? ` · ${a.local}` : ''} · {formatarData(a.data_execucao)}</div>
               <div className="meta" style={{ marginTop: 4 }}>{a.autor?.nome}</div>

@@ -16,6 +16,10 @@ export const TIPOS_ATIVIDADE = [
 // Outros e-mails são cadastrados pelo admin na tela Usuários.
 export const DOMINIO_AUTOCADASTRO = 'vtal.com'
 
+// Supervisões da gerência. Técnico vê só a sua; admin vê todas.
+export const SUPERVISOES = ['SP', 'RJ']
+export const NOME_SUPERVISAO = { SP: 'Supervisão SP', RJ: 'Supervisão RJ' }
+
 // Até 2 fotos de antes e 2 de depois cabem em um slide único.
 // Acima disso a atividade vira 3 slides: capa + antes + depois.
 export const LIMITE_SLIDE_UNICO = 2

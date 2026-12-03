@@ -16,7 +16,7 @@ export default function Topo() {
       </nav>
       <div className="usuario">
         <span className="usuario-nome">{perfil?.nome || perfil?.email}</span>
-        <span className="papel">{isAdmin ? 'Admin' : 'Técnico'}</span>
+        <span className="papel">{isAdmin ? 'Admin · todas' : `Técnico · ${perfil?.supervisao || '—'}`}</span>
         <button className="btn peq" onClick={sair}>Sair</button>
       </div>
     </header>

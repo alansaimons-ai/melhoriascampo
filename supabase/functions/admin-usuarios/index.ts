@@ -33,10 +33,12 @@ Deno.serve(async (req) => {
     if (acao === 'criar') {
       if (!p.email || !p.senha || p.senha.length < 8) return json({ erro: 'Informe e-mail e senha (mínimo 8 caracteres).' }, 400)
       const role = p.role === 'admin' ? 'admin' : 'tecnico'
+      const supervisao = ['SP', 'RJ'].includes(p.supervisao) ? p.supervisao : null
+      if (role === 'tecnico' && !supervisao) return json({ erro: 'Escolha a supervisão do técnico (SP ou RJ).' }, 400)
       const email = String(p.email).trim().toLowerCase()
       const { data, error } = await admin.auth.admin.createUser({
         email, password: p.senha, email_confirm: true,
-        user_metadata: { nome: p.nome || '', role, app: 'melhorias' },
+        user_metadata: { nome: p.nome || '', role, app: 'melhorias', supervisao },
       })
       let userId = data?.user?.id
       let aviso = ''
@@ -47,7 +49,7 @@ Deno.serve(async (req) => {
         userId = existente.id
         aviso = 'Este e-mail já tinha login neste projeto. O acesso foi liberado e a pessoa entra com a senha que já usa (a senha informada não foi aplicada).'
       }
-      await admin.from('profiles').upsert({ id: userId, email, nome: p.nome || '', role })
+      await admin.from('profiles').upsert({ id: userId, email, nome: p.nome || '', role, supervisao })
       return json({ ok: true, aviso })
     }
 
@@ -58,9 +60,13 @@ Deno.serve(async (req) => {
         const { error } = await admin.auth.admin.updateUserById(p.id, { password: p.senha })
         if (error) throw error
       }
-      const mud: Record<string, string> = {}
+      const mud: Record<string, string | null> = {}
       if (p.nome !== undefined) mud.nome = p.nome
       if (p.role) mud.role = p.role === 'admin' ? 'admin' : 'tecnico'
+      if (p.supervisao !== undefined) {
+        if (p.supervisao !== null && !['SP', 'RJ'].includes(p.supervisao)) return json({ erro: 'Supervisão inválida.' }, 400)
+        mud.supervisao = p.supervisao
+      }
       if (Object.keys(mud).length) {
         if (p.id === u.user.id && mud.role === 'tecnico') return json({ erro: 'Você não pode remover seu próprio acesso de admin.' }, 400)
         const { error } = await admin.from('profiles').update(mud).eq('id', p.id)

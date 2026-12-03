@@ -36,7 +36,7 @@ export default function Detalhe() {
         <div>
           <div className="kicker">{at.tipo}</div>
           <h1>{at.titulo}<span className="p">.</span></h1>
-          <p>{at.estacao}{at.local ? ` · ${at.local}` : ''} · {formatarData(at.data_execucao)} · por {at.autor_nome}</p>
+          <p><span className="chip-sup">{at.supervisao || 'SP'}</span> {at.estacao}{at.local ? ` · ${at.local}` : ''} · {formatarData(at.data_execucao)} · por {at.autor_nome}</p>
         </div>
         <Link to="/" className="btn">← Biblioteca</Link>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { TIPOS_ATIVIDADE, LIMITE_SLIDE_UNICO } from '../lib/config'
+import { TIPOS_ATIVIDADE, LIMITE_SLIDE_UNICO, SUPERVISOES, NOME_SUPERVISAO } from '../lib/config'
 import { planejarSlides } from '../lib/layout'
 import { obterAtividade, urlsAssinadas, salvarNovaAtividade, atualizarAtividade, melhorarTexto, itensSalvos } from '../lib/atividades'
 import { montarTexto, juntarRelato, separarRelato } from '../lib/texto'
@@ -22,7 +22,7 @@ const novoItem = () => ({
 export default function Formulario() {
   const { id } = useParams()
   const editando = Boolean(id)
-  const { usuario, perfil } = useAuth()
+  const { usuario, perfil, isAdmin } = useAuth()
   const nav = useNavigate()
 
   const [original, setOriginal] = useState(null)
@@ -31,6 +31,7 @@ export default function Formulario() {
   const [itens, setItens] = useState([novoItem()])
   const [destaques, setDestaques] = useState([])
   const [tema, setTema] = useState('escuro')
+  const [supervisao, setSupervisao] = useState(perfil?.supervisao || 'SP')
   const [iaCarregando, setIaCarregando] = useState(null)
   const [erroIa, setErroIa] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -45,6 +46,7 @@ export default function Formulario() {
       setTitulo(a.titulo)
       setDestaques(a.destaques || [])
       setTema(a.tema || 'escuro')
+      setSupervisao(a.supervisao || 'SP')
       const salvos = itensSalvos(a)
       const carregados = await Promise.all(salvos.map(async (it) => {
         const [ua, ud] = await Promise.all([urlsAssinadas(it.fotos_antes || []), urlsAssinadas(it.fotos_depois || [])])
@@ -138,7 +140,7 @@ export default function Formulario() {
     const descricao_original = varios
       ? itens.map((it, i) => `Item ${i + 1} · ${it.nome}\n${juntarRelato(it.relato)}`).join('\n\n———\n\n')
       : juntarRelato(itens[0].relato)
-    const campos = { ...dados, titulo, destaques: destaques.filter((d) => d.valor?.trim()), descricao_original, tema }
+    const campos = { ...dados, titulo, destaques: destaques.filter((d) => d.valor?.trim()), descricao_original, tema, supervisao: isAdmin ? supervisao : perfil?.supervisao }
     const itensForm = itens.map((it) => ({
       nome: it.nome, relato: it.relato, bullets: it.bullets.filter((b) => b.trim()),
       legenda_antes: it.legenda_antes, legenda_depois: it.legenda_depois, antes: it.antes, depois: it.depois,
@@ -188,6 +190,15 @@ export default function Formulario() {
               <label className="campo">Local na estação (opcional)
                 <input placeholder="Ex.: Sala 3" value={dados.local} onChange={set('local')} />
               </label>
+              {isAdmin ? (
+                <label className="campo">Supervisão
+                  <select value={supervisao} onChange={(e) => setSupervisao(e.target.value)}>{SUPERVISOES.map((s) => <option key={s} value={s}>{NOME_SUPERVISAO[s]}</option>)}</select>
+                </label>
+              ) : (
+                <div className="campo">Supervisão
+                  <div className="valor-fixo">{NOME_SUPERVISAO[perfil?.supervisao] || '—'}</div>
+                </div>
+              )}
             </div>
           </section>
 
